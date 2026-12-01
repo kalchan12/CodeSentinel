@@ -58,10 +58,10 @@ Installation:
 [Command/package]
 
 Package Manager:
-npm / pnpm / pip / uv / cargo / apt / other
+npm / pip / uv / cargo / apt / binary / stdlib
 
 Status:
-Available / Missing / Installed / Manual / Planned
+Installed / Available / Missing / Manual / Planned / Superseded
 
 Verification:
 [How to verify]
@@ -79,34 +79,34 @@ Notes:
 
 ### Frontend
 
-## Skill: Tauri
+## Skill: Tauri v2
 
 Category:
 Frontend / Desktop
 
 Purpose:
-Native desktop shell for the CodeSentinel app; provides filesystem access for local project selection with a smaller attack surface than Electron.
+Native desktop shell for the CodeSentinel app (`apps/desktop/src-tauri/`); exposes `tauri-plugin-dialog` for local filesystem access with a smaller attack surface than Electron.
 
 Required For:
-PLAN.md Phase 2 — Application Shell
+PLAN.md Phase 2 — Application Shell / Phase 21 CSP hardening
 
 Installation:
-`pnpm create tauri-app` / `cargo install tauri-cli`
+`@tauri-apps/cli` (`^2`) in `apps/desktop/package.json`; `tauri = "2"` and `tauri-plugin-dialog = "2"` in `apps/desktop/src-tauri/Cargo.toml`
 
 Package Manager:
-pnpm + cargo
+npm + cargo
 
 Status:
-Planned
+Installed
 
 Verification:
-`cargo tauri --version`
+`npm run tauri -w @codesentinel/desktop -- --version`
 
 Fallback:
-Electron (heavier, larger attack surface — not preferred; would require a `PROJECT.md` architecture change if ever adopted)
+Browser webview (`npm run dev -w @codesentinel/desktop`) for UI development when native Tauri shell is not launched.
 
 Notes:
-Requires a working Rust toolchain in addition to Node.
+Requires a working Rust toolchain in addition to Node 20+.
 
 ---
 
@@ -116,28 +116,28 @@ Category:
 Frontend
 
 Purpose:
-React framework for the desktop app's UI, embedded in the Tauri webview.
+React framework (`16.3.1`, `output: export`) for the desktop app's UI, embedded in the Tauri webview.
 
 Required For:
-PLAN.md Phase 1–2
+PLAN.md Phase 1–2 & all UI phases
 
 Installation:
-`pnpm create next-app`
+Declared in `apps/desktop/package.json` (`next: 16.3.1`)
 
 Package Manager:
-pnpm
+npm
 
 Status:
-Planned
+Installed
 
 Verification:
-`pnpm next --version`
+`npx next --version`
 
 Fallback:
-Vite + React (simpler, less batteries-included — would be an architecture change per `AGENTS.md` §7)
+N/A — core to the frontend stack (`AGENTS.md` §7).
 
 Notes:
-None.
+Workspace scripts run via `npm run <script> -w @codesentinel/desktop`.
 
 ---
 
@@ -147,25 +147,25 @@ Category:
 Frontend
 
 Purpose:
-Component model for the UI.
+Component model (`react 19.2.8`, `react-dom 19.2.8`) for the UI.
 
 Required For:
 All UI phases
 
 Installation:
-Bundled with Next.js
+Declared in `apps/desktop/package.json`
 
 Package Manager:
-pnpm
+npm
 
 Status:
-Planned
+Installed
 
 Verification:
-`pnpm list react`
+`npm ls react -w @codesentinel/desktop`
 
 Fallback:
-N/A — core to the stack
+N/A — core to the stack.
 
 Notes:
 None.
@@ -178,63 +178,125 @@ Category:
 Frontend / UI-UX
 
 Purpose:
-Utility-first styling engine used to implement the CodeSentinel design system tokens.
+Utility-first styling engine (`tailwindcss ^4`, `@tailwindcss/postcss ^4`) implementing the CodeSentinel design tokens in `apps/desktop/src/app/globals.css`.
 
 Required For:
-PLAN.md Phase 1 — Design System
+PLAN.md Phase 1 / Phase 21 Design System Unification
 
 Installation:
-`pnpm add -D tailwindcss postcss autoprefixer`
+Declared in `apps/desktop/package.json`
 
 Package Manager:
-pnpm
+npm
 
 Status:
-Planned
+Installed
 
 Verification:
-`pnpm exec tailwindcss --help`
+`npm ls tailwindcss -w @codesentinel/desktop`
 
 Fallback:
-CSS Modules (would lose the shared design-token workflow — not preferred)
+N/A — core to UI styling.
 
 Notes:
-Design tokens (palette, typography) are defined in `PROJECT.md` §19 and should be encoded as Tailwind theme extensions, not hardcoded per component.
+Authoritative palette and typography tokens are defined in `DESIGN.md`.
 
 ---
 
-## Skill: shadcn/ui
+## Skill: Radix UI / shadcn-style Primitives
 
 Category:
 Frontend / UI-UX
 
 Purpose:
-Accessible, unstyled component primitives, re-skinned to the CodeSentinel design language.
+Accessible, unstyled Radix primitives (`@radix-ui/react-dialog`, `react-label`, `react-progress`, `react-select`, `react-separator`, plus `class-variance-authority`, `clsx`, `tailwind-merge`, `sonner`) skinned under `apps/desktop/src/components/ui/`.
 
 Required For:
-PLAN.md Phase 1 — Design System
+PLAN.md Phase 1 / Phase 21
 
 Installation:
-`pnpm dlx shadcn@latest init`
+Declared in `apps/desktop/package.json`
 
 Package Manager:
-pnpm
+npm
 
 Status:
-Planned
+Installed
 
 Verification:
-Check `components/ui/` exists after init
+Check `apps/desktop/src/components/ui/`
 
 Fallback:
-Radix UI primitives directly (more manual work, same accessibility base)
+N/A — already installed.
 
 Notes:
-Components must be restyled to match `PROJECT.md` §19 tokens — do not ship shadcn defaults unmodified.
+Reuse existing `@/components/ui/*` primitives instead of adding duplicate UI components (`DESIGN.md` §5, `AGENTS.md` §8).
 
 ---
 
-### Backend
+## Skill: lucide-react
+
+Category:
+Frontend / UI-UX
+
+Purpose:
+Bundled offline SVG icon library (`lucide-react ^0.454.0`). Required by `DESIGN.md` §4 so CodeSentinel works completely offline without external font/icon CDNs.
+
+Required For:
+PLAN.md Phase 21 — UI design-token & primitive unification
+
+Installation:
+Declared in `apps/desktop/package.json` (`lucide-react: ^0.454.0`)
+
+Package Manager:
+npm
+
+Status:
+Installed
+
+Verification:
+`npm ls lucide-react -w @codesentinel/desktop`
+
+Fallback:
+Inline SVG only if an icon does not exist in `lucide-react`.
+
+Notes:
+Replaces legacy Google Fonts `Material Symbols Outlined` CDN links and spans in `layout.tsx` and route pages.
+
+---
+
+## Skill: xterm.js (`@xterm/xterm`)
+
+Category:
+Frontend / Terminal
+
+Purpose:
+Browser/webview terminal emulator (`@xterm/xterm ^6.0.0` + `@xterm/addon-fit ^0.11.0`) powering `EmbeddedTerminal` and `TerminalDrawer` over `WS /api/terminal/ws`.
+
+Required For:
+Embedded interactive shell & AI CLI drawer
+
+Installation:
+Declared in `apps/desktop/package.json`
+
+Package Manager:
+npm
+
+Status:
+Installed
+
+Verification:
+`npm ls @xterm/xterm -w @codesentinel/desktop`
+
+Fallback:
+Standalone host terminal outside the desktop shell.
+
+Notes:
+Loaded dynamically on the client to avoid SSR execution (`apps/desktop/src/components/terminal/embedded-terminal.tsx`).
+
+---
+
+### Backend & Database
 
 ## Skill: FastAPI
 
@@ -242,28 +304,28 @@ Category:
 Backend
 
 Purpose:
-Async, typed API framework for the local application backend.
+Async, typed API framework (`fastapi>=0.115,<1.0`, `uvicorn[standard]>=0.30,<1.0`) and `BackgroundTasks` runner for local scans.
 
 Required For:
-PLAN.md Phase 10 — Backend Foundation
+PLAN.md Phase 10–21
 
 Installation:
-`uv add fastapi uvicorn`
+Declared in `pyproject.toml` (`pip install -e ".[dev]"`)
 
 Package Manager:
-uv (or existing Python environment)
+pip (in `.venv`)
 
 Status:
-Planned
+Installed
 
 Verification:
-`python -c "import fastapi; print(fastapi.__version__)"`
+`.venv/bin/python -c "import fastapi; print(fastapi.__version__)"`
 
 Fallback:
-Flask (less native async/typing support — would be an architecture change)
+N/A — core to backend architecture (`AGENTS.md` §7).
 
 Notes:
-None.
+Runs locally at `127.0.0.1:8000` with `/api` prefix.
 
 ---
 
@@ -273,28 +335,28 @@ Category:
 Backend / Database
 
 Purpose:
-ORM for the Project/Scan/Finding relational model.
+ORM (`sqlalchemy>=2.0,<2.1`) for the Project / Scan / Finding / RiskAssessment / Dependency / AIAnalysis relational model.
 
 Required For:
-PLAN.md Phase 10
+PLAN.md Phase 10+
 
 Installation:
-`uv add sqlalchemy`
+Declared in `pyproject.toml`
 
 Package Manager:
-uv
+pip
 
 Status:
-Planned
+Installed
 
 Verification:
-`python -c "import sqlalchemy; print(sqlalchemy.__version__)"`
+`.venv/bin/python -c "import sqlalchemy; print(sqlalchemy.__version__)"`
 
 Fallback:
-Raw SQL + a lightweight query builder (loses ORM ergonomics — not preferred)
+N/A — core to persistence layer.
 
 Notes:
-None.
+Must use discrete `SessionLocal()` contexts inside `BackgroundTasks` workers and `flag_modified()` when mutating JSON columns (`Scan.correlation`).
 
 ---
 
@@ -304,28 +366,59 @@ Category:
 Backend / Database
 
 Purpose:
-Schema migrations as the data model evolves.
+Database schema migration tool (`alembic>=1.13,<2.0`) with migrations in `apps/backend/alembic/`.
 
 Required For:
-PLAN.md Phase 10
+PLAN.md Phase 10 / Phase 21 schema updates
 
 Installation:
-`uv add alembic`
+Declared in `pyproject.toml`
 
 Package Manager:
-uv
+pip
 
 Status:
-Planned
+Installed
 
 Verification:
-`alembic --version`
+`.venv/bin/alembic --version`
 
 Fallback:
-Manual migration scripts (not preferred — loses versioning safety)
+FastAPI lifespan `Base.metadata.create_all(bind=engine)` handles fresh local SQLite initialization.
 
 Notes:
-None.
+Keep Alembic migrations aligned with SQLite for CI and local upgrades (Phase 21).
+
+---
+
+## Skill: SQLite
+
+Category:
+Database
+
+Purpose:
+Zero-Docker local relational database (`~/.codesentinel/codesentinel.db`) used as the system of record for projects, scans, findings, and risk assessments.
+
+Required For:
+All backend & desktop workflows (Zero-Docker architecture)
+
+Installation:
+Built into Python stdlib (`sqlite3`) + SQLAlchemy
+
+Package Manager:
+stdlib
+
+Status:
+Installed
+
+Verification:
+`.venv/bin/python -c "import sqlite3; print(sqlite3.sqlite_version)"`
+
+Fallback:
+Override DSN via `CODESENTINEL_DATABASE_URL` if needed.
+
+Notes:
+`PRAGMA foreign_keys=ON` is enabled in `apps/backend/app/db/session.py`; `PRAGMA journal_mode=WAL` is tracked in Phase 21 (`SEC-05`).
 
 ---
 
@@ -335,92 +428,28 @@ Category:
 Backend / Reporting
 
 Purpose:
-Engine for generating audit-grade PDF security reports directly extracted from scan findings, with running headers/footers, compliance scorecards, and formatted code snippets.
+Generates audit-grade multi-page PDF security reports directly from scan findings (`apps/backend/app/services/report_service.py`).
 
 Required For:
 PLAN.md Phase 17 — Reporting Engine
 
 Installation:
-`pip install reportlab` / declared in `pyproject.toml`
+Declared in `pyproject.toml` (`reportlab>=4.0,<6.0`)
 
 Package Manager:
-pip / uv
+pip
 
 Status:
 Installed
 
 Verification:
-`python -c "import reportlab; print(reportlab.__version__)"`
+`.venv/bin/python -c "import reportlab; print(reportlab.__version__)"`
 
 Fallback:
-WeasyPrint (requires system-level Cairo/Pango C libraries — not preferred for zero-dependency local runs)
+JSON/HTML report exports (`/api/reports/{scan_id}/export/{json,html}`).
 
 Notes:
-Used in `app/services/report_service.py` to compile dynamic multi-page PDF documents.
-
----
-
-### Database
-
-## Skill: PostgreSQL
-
-Category:
-Database
-
-Purpose:
-System of record for projects, scans, findings, and history.
-
-Required For:
-PLAN.md Phase 10
-
-Installation:
-Run via Docker Compose (`docker/`) — do not require a host-level install.
-
-Package Manager:
-apt (inside container only) / Docker image
-
-Status:
-Planned
-
-Verification:
-`docker compose exec postgres psql --version`
-
-Fallback:
-SQLite (fine for prototyping, not for the relational finding/correlation model long-term — would need a `PROJECT.md` decision)
-
-Notes:
-Must run locally per the Local-First Principle (`PROJECT.md` §5) — never a hosted/cloud instance for the core product.
-
----
-
-## Skill: Redis
-
-Category:
-Database / Backend
-
-Purpose:
-Broker/result backend for Celery job processing.
-
-Required For:
-PLAN.md Phase 12 — Scan Job System
-
-Installation:
-Run via Docker Compose
-
-Package Manager:
-Docker image
-
-Status:
-Planned
-
-Verification:
-`docker compose exec redis redis-cli ping`
-
-Fallback:
-RabbitMQ (heavier, not needed at this scale)
-
-Notes:
-None.
+Pure-Python library requiring no Cairo/Pango system packages.
 
 ---
 
@@ -432,28 +461,28 @@ Category:
 Static Analysis / Security
 
 Purpose:
-Rule-based SAST engine; primary source of code-pattern findings.
+Rule-based SAST engine (`SemgrepAnalyzer` in `engine/analyzers/semgrep/`), running bundled local rules under `engine/analyzers/semgrep/rules/`.
 
 Required For:
 PLAN.md Phase 13 — Analysis Engine
 
 Installation:
-`pip install semgrep`
+`pip install -e ".[analyzers]"` (`semgrep>=1.70,<2.0` in `pyproject.toml` optional-dependencies)
 
 Package Manager:
-pip / uv
+pip
 
 Status:
-Planned
+Available
 
 Verification:
-`semgrep --version`
+`.venv/bin/semgrep --version`
 
 Fallback:
-CodeQL (heavier setup, more powerful data-flow analysis — consider as a future analyzer, not a replacement)
+`TreeSitterAnalyzer` and `ConfigurationAnalyzer` remain functional if Semgrep binary is missing; `/api/analyzers` reports `offline` when absent.
 
 Notes:
-Run via subprocess with a strict argument allowlist — see `PROJECT.md` §15 (no `shell=True`).
+Executed via subprocess argument list (no `shell=True`). Path configurable via `CODESENTINEL_SEMGREP_PATH`.
 
 ---
 
@@ -463,59 +492,59 @@ Category:
 Static Analysis / Security
 
 Purpose:
-Secret detection across files and git history.
+Secret detection across repository files (`GitleaksAnalyzer` in `engine/analyzers/gitleaks/` using `--no-git --redact`).
 
 Required For:
 PLAN.md Phase 13
 
 Installation:
-Binary download or `go install github.com/gitleaks/gitleaks/v8@latest`
+`./scripts/install_gitleaks.sh` (installs binary to `~/.local/bin/gitleaks`)
 
 Package Manager:
-apt / manual binary / go install
+manual binary / install script
 
 Status:
-Planned
+Available
 
 Verification:
-`gitleaks version`
+`gitleaks version` (or `~/.local/bin/gitleaks version`)
 
 Fallback:
-TruffleHog (alternative secret scanner — would need a `PROJECT.md` decision to swap)
+Other static analyzers continue running; `/api/analyzers` reports `offline` when binary is missing.
 
 Notes:
-Output must be masked before it ever reaches a log, the database, or the UI — see `PROJECT.md` §15.
+Always invoke with `--redact` so raw secret material is never persisted or logged (`SECURITY.md` §3.2).
 
 ---
 
-## Skill: OSV
+## Skill: OSV (`DependencyAnalyzer`)
 
 Category:
 Static Analysis / Security (Dependencies)
 
 Purpose:
-Open, vendor-neutral vulnerability database for dependency scanning.
+Parses `requirements.txt`, `Pipfile`, `package.json`, `package-lock.json`, `go.mod`, `Cargo.lock`, `poetry.lock` and queries `https://api.osv.dev/v1/querybatch` via `httpx` for known CVEs.
 
 Required For:
 PLAN.md Phase 13
 
 Installation:
-`pip install osv-scanner` (or use the `osv-scanner` Go binary)
+`httpx>=0.27,<1.0` declared in `pyproject.toml`
 
 Package Manager:
-pip / Go binary
+pip
 
 Status:
-Planned
+Installed
 
 Verification:
-`osv-scanner --version`
+`pytest tests/unit/test_dependencies_analyzer.py`
 
 Fallback:
-GitHub Advisory Database API (requires network access — conflicts with offline requirement unless clearly optional per `PROJECT.md` §5)
+Offline environments degrade gracefully to an `info`-level finding without failing the scan (`PROJECT.md` §5).
 
 Notes:
-Dependency scanning inherently needs manifest data (lockfiles); confirm offline database mode is used where possible.
+Local advisory cache is tracked in `SUGGESTIONS.md` (`SUG-001`).
 
 ---
 
@@ -525,25 +554,25 @@ Category:
 Static Analysis
 
 Purpose:
-Language-agnostic AST parsing; foundation for custom static analysis beyond Semgrep's rule coverage.
+Language-agnostic AST parsing (`TreeSitterAnalyzer` in `engine/analyzers/tree_sitter/`) for custom structural security checks.
 
 Required For:
 PLAN.md Phase 13
 
 Installation:
-`uv add tree-sitter tree-sitter-languages`
+`pip install -e ".[analyzers]"` (`tree-sitter>=0.23,<1.0`, `tree-sitter-language-pack>=0.10,<1.0` in `pyproject.toml`)
 
 Package Manager:
-uv
+pip
 
 Status:
-Planned
+Available
 
 Verification:
-`python -c "import tree_sitter; print(tree_sitter.__file__)"`
+`.venv/bin/python -c "import tree_sitter; print(tree_sitter.__file__)"`
 
 Fallback:
-Language-specific AST libraries (e.g. Python's `ast` module) for single-language custom rules only — not a general substitute.
+Analyzer raises `AnalyzerNotAvailableError` / skips cleanly when optional extra is not installed.
 
 Notes:
 None.
@@ -552,100 +581,100 @@ None.
 
 ### AI
 
-## Skill: OpenCode
+## Skill: Google Antigravity CLI (`agy`)
 
 Category:
 AI
 
 Purpose:
-Planned initial AI provider integration for finding explanation, remediation, and false-positive triage.
+Default local AI CLI agent for deep codebase security reasoning, multi-file vulnerability scanning (`POST /api/projects/{id}/ai-scan`), and interactive terminal remediation (`WS /api/terminal/ws`).
+
+Required For:
+PLAN.md Phase 16 & Phase 20 — AI Engine
+
+Installation:
+Host-level CLI binary on `PATH` or `~/.local/bin/agy`
+
+Package Manager:
+external binary
+
+Status:
+Available
+
+Verification:
+`GET /api/ai/status` or `agy --help`
+
+Fallback:
+Switch provider to `opencode`, `OpenAICompatAIProvider`, or disable AI completely (`PROJECT.md` §6).
+
+Notes:
+Supports `--model` selection (`default`, `gemini-2.5-pro`, `gemini-2.5-flash`) and `--output-format json` in `apps/backend/app/services/ai_service.py`.
+
+---
+
+## Skill: OpenCode (`opencode`)
+
+Category:
+AI
+
+Purpose:
+Local AI coding agent CLI supporting Claude, GPT, Gemini, and Ollama models for codebase security scans and interactive terminal remediation.
+
+Required For:
+PLAN.md Phase 16 & Phase 20 — AI Engine
+
+Installation:
+Host-level CLI binary (`~/.opencode/bin/opencode` or `~/.local/bin/opencode`) + `opencode auth`
+
+Package Manager:
+external binary
+
+Status:
+Available
+
+Verification:
+`GET /api/ai/status` or `opencode --version`
+
+Fallback:
+Default to `agy`, `OpenAICompatAIProvider`, or deterministic static analysis without AI.
+
+Notes:
+`ai_service.check_opencode_credentials()` verifies `~/.local/share/opencode/auth.json` or provider API key env vars before launching headless scans so unauthenticated scans fail fast.
+
+---
+
+## Skill: Local / OpenAI-Compatible Inference (`OpenAICompatAIProvider`)
+
+Category:
+AI
+
+Purpose:
+Provider-independent HTTP client (`engine/ai/provider.py`) supporting Ollama, LM Studio, vLLM, or OpenAI-compatible endpoints when `CODESENTINEL_AI_API_KEY` is configured.
 
 Required For:
 PLAN.md Phase 16 — AI Engine
 
 Installation:
-`Status: TBD` — pending OpenCode integration research
+Built into `engine/ai/` (uses `httpx`)
 
 Package Manager:
-TBD
+pip (via `httpx`)
 
 Status:
-Planned
+Installed
 
 Verification:
-TBD
+`pytest tests/unit/test_ai_provider.py tests/unit/test_ai_module.py`
 
 Fallback:
-Direct API integration with another provider, behind the same abstraction layer (`PROJECT.md` §6) — provider independence is a hard requirement, so no fallback should be a special case in the codebase.
+`NoopAIProvider` (default when unconfigured).
 
 Notes:
-Must sit behind the AI provider abstraction — nothing else in the system should import an OpenCode-specific type directly.
+Controlled via `CODESENTINEL_AI_API_KEY`, `CODESENTINEL_AI_BASE_URL`, `CODESENTINEL_AI_MODEL`, `CODESENTINEL_AI_TIMEOUT`.
 
 ---
 
-## Skill: Local Model Inference (e.g. Ollama or similar)
-
-Category:
-AI
-
-Purpose:
-Offline/local alternative to hosted AI providers, aligned with the Local-First Principle.
-
-Required For:
-PLAN.md Phase 16 (proposed extension)
-
-Installation:
-TBD
-
-Package Manager:
-TBD
-
-Status:
-Proposed
-
-Verification:
-TBD
-
-Fallback:
-Disable AI entirely — the platform must remain fully functional without it (`PROJECT.md` §6).
-
-Notes:
-Not yet committed — track any research here and in `SUGGESTIONS.md` until promoted to Planned.
-
----
-
-### DevOps
-
-## Skill: Docker / Docker Compose
-
-Category:
-DevOps
-
-Purpose:
-Reproducible local dev environment (Postgres, Redis, backend) without polluting the host machine.
-
-Required For:
-PLAN.md Phase 0 — Project Foundation
-
-Installation:
-Host-level install (Docker Desktop or Docker Engine) — outside the project's own package managers.
-
-Package Manager:
-N/A (system-level)
-
-Status:
-Planned
-
-Verification:
-`docker compose version`
-
-Fallback:
-Native local installs of Postgres/Redis (loses reproducibility — not preferred)
-
-Notes:
-None.
-
----
+### DevOps & Testing
 
 ## Skill: GitHub Actions
 
@@ -653,61 +682,59 @@ Category:
 DevOps
 
 Purpose:
-CI for lint/tests on push and PR.
+CI pipeline (`.github/workflows/ci.yml`) for `ruff`, `pytest`, frontend `typecheck`, `lint`, and `build`.
 
 Required For:
-PLAN.md Phase 0 / ongoing
+Ongoing CI / PLAN.md Phase 21 alignment
 
 Installation:
-Workflow files in `.github/workflows/`
+`.github/workflows/ci.yml`
 
 Package Manager:
 N/A
 
 Status:
-Planned
+Installed
 
 Verification:
-Check Actions tab after first push
+Check workflow run status on GitHub Actions
 
 Fallback:
-None needed — no reasonable alternative for this project's hosting (GitHub)
+Local checks (`pytest`, `ruff check .`, `npm run typecheck -w @codesentinel/desktop`, `npm run build -w @codesentinel/desktop`).
 
 Notes:
-None.
+`ci.yml` still contains legacy PostgreSQL/Redis services; updating it for Zero-Docker SQLite is tracked in `PLAN.md` Phase 21.
 
 ---
 
-### Testing
-
-## Skill: Pytest
+## Skill: Pytest & Ruff
 
 Category:
-Testing
+Testing / Linting
 
 Purpose:
-Backend unit/integration/security test runner.
+Backend & engine test runner (`pytest>=8.2,<9.0`, `pytest-asyncio>=0.23,<1.0`) and linter/formatter (`ruff>=0.6,<1.0`).
 
 Required For:
-PLAN.md Phase 19 — Testing (and ongoing per-phase tests)
+All backend/engine phases & Phase 21 verification
 
 Installation:
-`uv add --dev pytest`
+`pip install -e ".[dev]"`
 
 Package Manager:
-uv
+pip
 
 Status:
-Planned
+Installed
 
 Verification:
-`pytest --version`
+`.venv/bin/pytest --version && .venv/bin/ruff --version`
 
 Fallback:
-`unittest` (stdlib, more verbose — not preferred)
+N/A — standard Python dev tooling.
 
 Notes:
-None.
+Tests reside in `tests/unit/`, `tests/integration/`, and `tests/security/`.
 
 ---
 
@@ -717,28 +744,61 @@ Category:
 Testing
 
 Purpose:
-End-to-end testing of the actual desktop UI flows.
+End-to-end testing (`@playwright/test ^1`) of desktop web UI flows.
 
 Required For:
 PLAN.md Phase 19
 
 Installation:
-`pnpm add -D @playwright/test && pnpm exec playwright install`
+Declared in `apps/desktop/package.json` devDependencies (`npx playwright install` for browsers)
 
 Package Manager:
-pnpm
+npm
 
 Status:
-Planned
+Installed
 
 Verification:
-`pnpm exec playwright --version`
+`npm ls @playwright/test -w @codesentinel/desktop`
 
 Fallback:
-Cypress (less native support for Tauri's webview context — not preferred)
+Manual UI verification + `npm run typecheck && npm run lint && npm run build`.
 
 Notes:
-E2E tests against a Tauri app require special handling of the native window; confirm approach when Phase 19 starts.
+Run via `npm run e2e -w @codesentinel/desktop`.
+
+---
+
+### Superseded Technologies (Historical Reference)
+
+## Skill: PostgreSQL / Redis / Celery / Docker Compose
+
+Category:
+Database / Jobs / DevOps
+
+Purpose:
+Original multi-container database and worker stack from Phase 0–12.
+
+Required For:
+Superseded on 2026-08-31 by Zero-Docker SQLite + FastAPI `BackgroundTasks` (`PROJECT.md` §25).
+
+Installation:
+N/A — `docker-compose.yml` was removed.
+
+Package Manager:
+N/A
+
+Status:
+Superseded
+
+Verification:
+N/A
+
+Fallback:
+SQLite + FastAPI `BackgroundTasks` (active architecture).
+
+Notes:
+`psycopg`, `celery`, and `redis` still appear in `pyproject.toml` and `.github/workflows/ci.yml`; their cleanup is scheduled in `PLAN.md` Phase 21.
 
 ---
 
@@ -747,7 +807,7 @@ E2E tests against a Tauri app require special handling of the native window; con
 When an agent needs a capability it doesn't currently have:
 
 1. Check this file (§4) — is it already registered?
-2. Check whether the project already has it installed (`pnpm list`, `uv pip list` / `pip list`, etc.).
+2. Check whether the project already has it installed (`npm ls`, `.venv/bin/pip list`, etc.).
 3. Check the project's existing package manager before reaching for a new one.
 4. Prefer official/first-party packages over third-party wrappers.
 5. Verify compatibility with the existing stack.
@@ -756,9 +816,9 @@ When an agent needs a capability it doesn't currently have:
 **Preferred package managers:**
 
 ```text
-Frontend:  pnpm
-Python:    uv (or the project's existing virtual environment)
-Rust:      cargo
+Frontend:  npm (root workspaces + package-lock.json)
+Python:    pip (inside project .venv)
+Rust:      cargo (apps/desktop/src-tauri)
 System:    apt — only when strictly necessary
 ```
 
@@ -769,10 +829,10 @@ System:    apt — only when strictly necessary
 Before installing a new frontend dependency, check whether the project already covers the need:
 
 ```text
-pnpm list
+npm ls -w @codesentinel/desktop
 ```
 
-Do not install a second library that duplicates functionality already provided by an existing dependency (e.g. two date libraries, two icon sets).
+Do not install a second library that duplicates functionality already provided by an existing dependency (e.g., two icon sets alongside `lucide-react`, two toast libraries alongside `sonner`).
 
 ---
 
@@ -782,11 +842,10 @@ Before installing a new Python dependency:
 
 ```text
 Check pyproject.toml
-Check the existing virtual environment
-Check uv configuration
+Check .venv/bin/pip list
 ```
 
-Do not install Python packages globally on the host — everything should go through the project's declared environment.
+Do not install Python packages globally on the host — everything should go through the project's `.venv` and `pyproject.toml`.
 
 ---
 
@@ -831,13 +890,13 @@ Example:
 
 ```text
 Tool:
-Semgrep
+Gitleaks
 
 Install:
-pip install semgrep
+./scripts/install_gitleaks.sh
 
 Verify:
-semgrep --version
+~/.local/bin/gitleaks version
 ```
 
 ---
@@ -865,6 +924,7 @@ Update this file whenever a skill is:
 - Installed
 - Removed
 - Replaced
+- Superseded
 - Newly discovered as needed
 - Blocked (and why)
 

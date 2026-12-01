@@ -23,13 +23,16 @@ Treat the repository as an active, real software engineering project with a huma
 Before doing meaningful work, read (in this order):
 
 ```text
-PROJECT.md   → what CodeSentinel is, architecture, scope, security requirements
-PLAN.md      → current phase, active task, dependencies, completed work
+PROJECT.md     → what CodeSentinel is, architecture, scope, core invariants
+STATE.md       → current factual implementation state, routes, UI vs stubs, open drift
+PLAN.md        → current phase, active task, dependencies, completed work
+SECURITY.md    → threat model, trust boundaries, security rules & open hardening items
+DESIGN.md      → authoritative UI/UX design system, tokens, icons, primitives (for UI work)
 SUGGESTIONS.md → deferred ideas, alternatives, things NOT currently in scope
-SKILLS.md    → what tooling/capabilities are available and how to acquire more
+SKILLS.md      → what tooling/capabilities are available and how to acquire more
 ```
 
-If one of these files does not exist yet, create it **only when explicitly instructed** — do not silently scaffold project documentation as a side effect of an unrelated task.
+All canonical AI-grounding documents live at the repository root (`.ai/README.md` points here). If one of these files does not exist yet, create it **only when explicitly instructed** — do not silently scaffold project documentation as a side effect of an unrelated task.
 
 ---
 
@@ -37,12 +40,15 @@ If one of these files does not exist yet, create it **only when explicitly instr
 
 | File | Use for |
 |---|---|
-| `PROJECT.md` | Architecture, technology choices, scope, design principles, security requirements. |
+| `PROJECT.md` | Architecture, technology choices, scope, design principles, decision log. |
+| `STATE.md` | Verified current state of the codebase (implemented routes, analyzers, UI screens, stubs, open drift). |
 | `PLAN.md` | Current implementation phase, task order, active task, dependencies, completed work. |
+| `SECURITY.md` | Trust model, untrusted repository handling, PTY/Tauri boundaries, security hardening backlog. |
+| `DESIGN.md` | Authoritative UI/UX palette, typography, icon system, primitives, and accessibility rules. |
 | `SUGGESTIONS.md` | Ideas, possible improvements, architecture alternatives, deferred decisions. |
 | `SKILLS.md` | External tooling, agent capabilities, installation requirements, tooling dependencies. |
 
-If two documents appear to conflict, `PROJECT.md` wins on architecture questions and `PLAN.md` wins on sequencing questions. Flag the conflict to the developer rather than silently picking one.
+If two documents appear to conflict, `PROJECT.md` wins on architecture questions, `DESIGN.md` wins on UI specification details, `SECURITY.md` wins on threat boundaries, `STATE.md` reflects observed code truth, and `PLAN.md` wins on task sequencing. Flag any drift to the developer rather than silently picking one.
 
 ---
 
@@ -117,9 +123,9 @@ UI Phase
 Ask the developer before changing any of:
 
 - Primary framework (Tauri/Next.js/FastAPI)
-- Database (PostgreSQL)
+- Database (SQLite Zero-Docker persistence)
 - Backend architecture
-- Queue architecture (Celery/Redis)
+- Background execution architecture (FastAPI `BackgroundTasks`, Zero-Docker)
 - Desktop architecture
 - Analyzer architecture / analyzer interface
 - AI provider architecture
@@ -136,11 +142,12 @@ When in doubt about whether something is "major," treat it as major. Asking unne
 
 When working on UI:
 
-- Follow the CodeSentinel design system exactly as defined in `PROJECT.md` §19:
-  - Fonts: `Inter` / `Geist Sans`, `JetBrains Mono`
-  - Palette: `#080A0F`, `#0D1117`, `#11161F`, `#8B5CF6`, `#22D3EE` (and the full severity palette in `PROJECT.md`)
+- Follow the CodeSentinel design system exactly as defined in `DESIGN.md` (and `PROJECT.md` §19):
+  - Fonts: `Inter` (`font-sans`), `JetBrains Mono` (`font-mono`)
+  - Palette: `#080A0F` bg, `#0D1117` surface, `#11161F` surface-2, `#161C26` elevated, `#252D3A` border, `#8B5CF6` primary violet, `#22D3EE` secondary cyan, plus the full severity palette in `DESIGN.md`
+  - Icons: `lucide-react` offline icons (do not introduce external icon CDNs)
 - Do not invent new colors, fonts, or spacing scales — extend the existing tokens instead.
-- Prefer reusable components over one-off screen-specific markup.
+- Prefer reusable `@/components/ui/*` primitives over one-off screen-specific markup.
 - Before creating a new component: **search the existing component library first.** Do not create a duplicate `Card`, `Table`, `Badge`, etc.
 
 ---
@@ -153,7 +160,7 @@ Backend code must:
 - Use typed models throughout — no untyped dicts crossing module boundaries.
 - Handle errors explicitly; no bare `except:` swallowing.
 - Avoid blocking operations inside API request handlers.
-- Use background jobs (Celery) for anything scan-related or otherwise long-running.
+- Use FastAPI `BackgroundTasks` (with discrete `SessionLocal` database sessions inside background tasks and SQLite `PRAGMA foreign_keys=ON`) for anything scan-related or otherwise long-running.
 - Avoid leaking secrets in responses, logs, or error messages.
 - Use structured logging, not ad hoc `print`/string-concatenated logs.
 
@@ -303,8 +310,10 @@ When implementation changes, update the matching documentation:
 
 | Change type | Update |
 |---|---|
-| Architecture change | `PROJECT.md`, `PLAN.md` |
-| Task completion | `PLAN.md` |
+| Architecture change | `PROJECT.md`, `PLAN.md`, `STATE.md` |
+| Task completion | `PLAN.md`, `STATE.md` |
+| UI / Design System change | `DESIGN.md` |
+| Security boundary / hardening change | `SECURITY.md`, `STATE.md` |
 | New idea / deferred feature | `SUGGESTIONS.md` |
 | New skill/tool | `SKILLS.md` |
 
@@ -331,9 +340,9 @@ A task is complete only when **all** of the following are true:
 - Existing functionality is not unnecessarily broken.
 - Tests are added/updated where appropriate.
 - Relevant documentation is updated (§18).
-- `PLAN.md` is updated (active task, status, next task).
+- `PLAN.md` and `STATE.md` are updated (active task, status, next task, current repo state).
 - No known critical errors remain.
-- The implementation follows `PROJECT.md`.
+- The implementation follows `PROJECT.md`, `DESIGN.md`, and `SECURITY.md`.
 
 ---
 

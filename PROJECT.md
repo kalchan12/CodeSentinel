@@ -193,9 +193,9 @@ AI may be used for:
 
 **Provider independence is a hard requirement.** The AI layer must be built behind an abstraction so no other part of the system depends on a specific model or vendor.
 
-- **OpenCode** is the currently planned initial integration. `Status: Planned`
-- Local model support (e.g., via a local inference server) should be supported where practical. `Status: Proposed`
-- The architecture must never assume a single provider is always available — AI calls must be optional, timeout-safe, and fail without breaking the rest of the pipeline.
+- **Google Antigravity CLI (`agy`)** and **OpenCode (`opencode`)** are integrated as local CLI AI agents in `apps/backend/app/services/ai_service.py` (with `agy` as the default pre-authenticated provider, plus cross-engine differential comparison against static scans). `Status: Accepted`
+- **`engine/ai/`** defines the `AIProvider` abstraction (`NoopAIProvider`, `OpenAICompatAIProvider`) and `AIAnalyzer` for OpenAI-compatible local/hosted inference (e.g., Ollama, LM Studio, vLLM). `Status: Accepted`
+- The architecture must never assume a single provider is always available — AI calls must be optional, timeout-safe, credential-checked before execution, and fail without breaking the rest of the pipeline.
 
 ---
 
@@ -248,22 +248,21 @@ AI may be used for:
        ▼                ▼
   SQLite             AI Provider
                           │
-                       OpenCode
-                          │
-                    Local Models
+                 agy / opencode /
+                   Local Models
 ```
 
 ### Component Responsibilities
 
-- **Tauri Desktop App** — the user-facing shell. Hosts a Next.js/React/TypeScript frontend and exposes native desktop capabilities (filesystem access for "local project" selection) via Tauri's Rust bridge.
-- **FastAPI Application API** — the local backend service the desktop app talks to. Owns all business logic, validation, and persistence access. The frontend never talks to the database or analyzers directly.
-- **BackgroundTasks Queue** — decouples long-running scans from the request/response cycle. A scan is *created* synchronously via the API but *executed* asynchronously by a worker.
-- **Analysis Engine** — a registry of independent analyzers, each responsible for one concern (see §10).
+- **Tauri Desktop App** — the user-facing shell (Tauri v2). Hosts a Next.js 16 / React 19 / TypeScript frontend and exposes native desktop capabilities (e.g. `tauri-plugin-dialog`) via Tauri's Rust bridge.
+- **FastAPI Application API** — the local backend service (`127.0.0.1:8000`) the desktop app talks to. Owns all business logic, validation, and persistence access. The frontend never talks to the database or analyzers directly.
+- **BackgroundTasks Queue** — FastAPI `BackgroundTasks` decouples long-running static and AI scans from the request/response cycle. A scan is *created* synchronously via the API (`pending`) and *executed* asynchronously in the background.
+- **Analysis Engine** — a registry (`AnalyzerRegistry`) of independent analyzers, each responsible for one concern (see §10).
 - **Finding Normalization** — converts each analyzer's raw output into the canonical `Finding` schema (see §11–12).
-- **Finding Correlation** — merges findings that represent the same underlying issue (see §13).
-- **Risk Assessment Engine** — computes an explainable 0–100 score per finding/project (see §14).
-- **SQLite** — system of record for projects, scans, findings, and history.
-- **AI Provider layer** — optional, pluggable enrichment (OpenCode planned; local models proposed).
+- **Finding Correlation** — merges findings that represent the same underlying issue (see §13), plus cross-engine static-vs-AI differential comparison.
+- **Risk Assessment Engine** — computes an explainable 0–100 score per finding/project (`codesentinel-risk-v1`, see §14).
+- **SQLite** — Zero-Docker local system of record (`~/.codesentinel/codesentinel.db`, `PRAGMA foreign_keys=ON`) for projects, scans, findings, risk assessments, and history.
+- **AI Provider layer** — optional, pluggable enrichment (`agy` and `opencode` CLIs plus `OpenAICompatAIProvider` / `NoopAIProvider`).
 
 ---
 
@@ -274,21 +273,24 @@ Each entry includes *why* it was chosen. Technologies are not to be added becaus
 ### Desktop
 | Tech | Reason |
 |---|---|
-| Tauri | Lightweight, secure native desktop shell (smaller footprint and attack surface than Electron); needed for real filesystem access to local repositories. |
-| Next.js | Mature React framework, good DX, works well embedded in Tauri's webview. |
-| React | Component model matches the UI's complexity (dashboards, tables, live scan views). |
-| TypeScript | Strong typing across a large, multi-screen frontend reduces integration bugs. |
-| Tailwind CSS | Utility-first styling keeps the custom design system (see §19) consistent without hand-rolled CSS sprawl. |
-| shadcn/ui | Accessible, unstyled component primitives that can be fully re-skinned to the CodeSentinel design language rather than fighting a themed library. |
+| Tauri v2 | Lightweight, secure native desktop shell (smaller footprint and attack surface than Electron); exposes `tauri-plugin-dialog` for local filesystem access. |
+| Next.js 16 | Static-exported (`output: export`) React framework embedded in Tauri's webview. |
+| React 19 | Component model matches the UI's complexity (dashboards, tables, live scan views). |
+| TypeScript | Strong typing across frontend and `@codesentinel/shared` API contract types. |
+| Tailwind CSS v4 | Utility-first styling keeps the custom design system (`DESIGN.md`) consistent without hand-rolled CSS sprawl. |
+| Radix UI primitives | Accessible, unstyled primitives (`@/components/ui/*`, shadcn-style) skinned to the CodeSentinel design language. |
+| `lucide-react` | Offline icon library aligned with the local-first guarantee. |
+| `@xterm/xterm` | Embedded terminal emulator for interactive `agy` / `opencode` / shell PTY sessions. |
 
 ### Backend
 | Tech | Reason |
 |---|---|
-| Python | Required for first-class access to the security tooling ecosystem (Semgrep, Gitleaks bindings, OSV, custom AST tooling). |
+| Python 3.11+ | Required for first-class access to the security tooling ecosystem (Semgrep, Gitleaks, OSV, Tree-sitter). |
 | FastAPI | Async-first, typed, auto-documented API framework; pairs naturally with Pydantic. |
-| Pydantic | Enforces the canonical Finding model and request/response validation everywhere. |
-| SQLAlchemy | ORM for the relational scan/finding/project data model. |
-| Alembic | Schema migrations as the data model evolves through capstone phases. |
+| Pydantic v2 | Enforces the canonical `Finding` model and request/response validation everywhere. |
+| SQLAlchemy 2.0 | ORM for the relational scan/finding/project data model. |
+| Alembic | Schema migrations as the data model evolves. |
+| ReportLab | Pure-Python PDF generation for audit-grade security reports (`report_service.py`). |
 
 ### Analysis
 | Tech | Reason |
@@ -364,34 +366,38 @@ codesentinel/
 │   └── workflows/                # CI pipelines
 │
 ├── PROJECT.md
+├── STATE.md
 ├── AGENTS.md
 ├── PLAN.md
+├── SECURITY.md
+├── DESIGN.md
 ├── SKILLS.md
 ├── SUGGESTIONS.md
 └── README.md
 ```
 
-`Status: Proposed` — directory layout may adjust slightly once `apps/backend` and `engine/` are scaffolded, but the separation of **app layer** (`apps/`) from **domain engine** (`engine/`) is an `Accepted` architectural boundary: UI and API code must not contain analyzer logic, and analyzer logic must not depend on FastAPI/Tauri types.
+The separation of **app layer** (`apps/`) from **domain engine** (`engine/`) is an `Accepted` architectural boundary: UI and API code must not contain analyzer logic, and analyzer logic must not depend on FastAPI/Tauri types. All canonical AI-grounding documents reside at the repository root (`.ai/README.md` redirects here).
 
 ---
 
 ## 10. Analyzer Architecture
 
 ```text
-Analyzer
-├── SemgrepAnalyzer
-├── GitleaksAnalyzer
-├── TreeSitterAnalyzer
-├── DependencyAnalyzer
-├── ConfigurationAnalyzer
-├── GitAnalyzer
-└── AIAnalyzer
+engine.core.analyzer.Analyzer (ABC)
+├── SemgrepAnalyzer        (name="semgrep")
+├── GitleaksAnalyzer       (name="gitleaks")
+├── TreeSitterAnalyzer     (name="tree_sitter")
+├── DependencyAnalyzer     (name="dependencies")
+├── ConfigurationAnalyzer  (name="configuration")
+├── GitAnalyzer            (name="git")
+├── MockAnalyzer           (name="mock")
+└── AIAnalyzer             (name="ai")
 ```
 
-- All analyzers implement one shared interface (exact method signatures: `Status: TBD`, to be defined in `engine/analyzers/base`).
+- All analyzers implement `engine.core.analyzer.Analyzer` (`name`, `description`, `implemented`, and `analyze(self, context: AnalysisContext) -> list[Finding]`) and register themselves via `engine.core.registry.AnalyzerRegistry`.
 - Analyzers must be **independently replaceable** — swapping Semgrep for another SAST engine should not require changes outside the analyzer module and its normalizer.
-- Every analyzer's job is to produce its own raw result *and* hand off to a matching normalizer that converts that raw result into the canonical `Finding` (§11). No analyzer writes directly to the database.
-- `AIAnalyzer` is architecturally an analyzer like any other, but is always optional and never blocks the rest of the pipeline if disabled or unavailable.
+- Every analyzer's job is to produce its own raw result *and* hand off to a matching normalizer (under `engine/normalization/`) that converts that raw result into the canonical `Finding` (§11). No analyzer writes directly to the database.
+- `AIAnalyzer` (and CLI-backed AI scans via `app/services/ai_service.py` for `agy` and `opencode`) is always optional and never blocks the deterministic static pipeline if disabled or unavailable.
 
 ---
 
@@ -415,7 +421,7 @@ The canonical, analyzer-agnostic representation every finding is converted into.
 | `Code Snippet` | Relevant excerpt for context. |
 | `Evidence` | Supporting data (matched pattern, secret pattern match, CVE reference, etc.) — never the raw secret value itself (see §15). |
 | `Remediation` | Actionable guidance, optionally AI-enriched. |
-| `Status` | Lifecycle state (e.g. `open`, `acknowledged`, `false_positive`, `resolved`). `Status: TBD` for the exact enum. |
+| `Status` | Planned lifecycle state (`open`, `acknowledged`, `false_positive`, `resolved`) — persistence + PATCH endpoint tracked in `PLAN.md` Phase 21. |
 | `Metadata` | Analyzer-specific extra data that doesn't fit the standard fields, kept as structured JSON so nothing is lost in normalization. |
 
 ---
@@ -512,104 +518,90 @@ Final score is normalized to **0–100**.
 
 ## 15. Security Model
 
-CodeSentinel analyzes untrusted, potentially malicious source code by definition. Security requirements:
+CodeSentinel analyzes untrusted, potentially malicious source code by definition. The authoritative threat model, trust boundaries, PTY/Tauri boundary rules, and open security hardening backlog are maintained in **`SECURITY.md`**. Core invariants:
 
 - Never execute arbitrary repository code directly on the host.
 - Treat all repository contents (source files, config, git history) as untrusted input.
 - Mask detected secrets in the UI, logs, and exports — never display or log a full secret value.
 - Avoid logging secret values under any circumstance, including debug logs.
-- Validate all external repository URLs before cloning (protocol allowlist, no arbitrary local paths via SSRF-style tricks).
-- Sanitize and validate all file paths derived from repository content.
-- Prevent path traversal in any operation that reads/writes based on a repo-supplied path.
-- Apply least privilege to any process that touches repository content.
-- Protect local API endpoints (the FastAPI service should not be trivially reachable/controllable by other local processes without validation). `Status: TBD` for exact local-auth mechanism.
+- Validate all external repository URLs before cloning (protocol allowlist, SSRF protections) and sanitize/validate all file paths to prevent path traversal.
 - Avoid unsafe shell execution (`shell=True` equivalents); prefer argument-list subprocess calls with validated inputs.
-- Validate all arguments passed to any analyzer subprocess.
-- Separate analysis processes from the main application process where appropriate, to contain failures/misbehavior.
-- Consider process/container sandboxing as a prerequisite for any future dynamic analysis feature (explicitly future scope — see §3).
+- Protect local API, WebSocket PTY (`/api/terminal/ws`), and Tauri IPC/CSP boundaries (see `SECURITY.md` and `PLAN.md` Phase 21).
 
 ---
 
 ## 16. Database Model
 
-Expected entities (relationships and exact schema are implementation decisions — `Status: TBD`, not to be locked in prematurely):
+Implemented SQLAlchemy ORM entities (`apps/backend/app/models/`) persisted in local **SQLite** (`~/.codesentinel/codesentinel.db`, with `PRAGMA foreign_keys=ON`):
 
 ```text
-Project
-Repository
-Scan
-ScanJob
-Finding
-FindingEvidence
-Dependency
-Vulnerability
-RiskAssessment
-AIAnalysis
-Report
-Analyzer
+Project          (projects)         — local path or GitHub source metadata
+Scan             (scans)            — scan run status, progress, correlation/telemetry JSON
+Finding          (findings)         — canonical normalized findings (UUID PK, cascade delete)
+RiskAssessment   (risk_assessments) — explainable scan risk score, rationale, breakdown JSON
+Dependency       (dependencies)     — provisioned table (reserved for normalized dep inventory)
+AIAnalysis       (ai_analyses)      — provisioned table (reserved for standalone AI runs)
 ```
 
-Expected high-level relationships:
+High-level relationships:
 
-- A `Project` has one `Repository` (local path or GitHub source) and many `Scan`s.
-- A `Scan` is backed by one or more `ScanJob`s (one per analyzer run) and produces many `Finding`s.
-- A `Finding` has zero or more `FindingEvidence` records and at most one `RiskAssessment`.
-- A `Finding` may have zero or one `AIAnalysis` (only if AI enrichment was run).
-- `Dependency` records relate to `Vulnerability` records (many-to-many via scan results).
-- A `Report` is generated from a `Scan`'s finding set at a point in time (a snapshot, not a live view).
-
-Do not treat this list as the final schema — it exists to keep implementation aligned with the conceptual model, not to pre-decide column-level detail.
+- A `Project` has many `Scan`s (`cascade="all, delete-orphan"`).
+- A `Scan` produces many `Finding`s and at most one `RiskAssessment`.
+- `Dependency` and `AIAnalysis` tables exist in the ORM/migration schema; currently dependency findings and AI CLI scan findings are persisted directly as canonical `Finding` records (with AI telemetry/differential comparison stored in `Scan.correlation`).
+- Report snapshots (`ReportSummary`, JSON/HTML/PDF) are computed dynamically from `Scan`, `Project`, `RiskAssessment`, and `Finding` rows via `ReportService`.
 
 ---
 
 ## 17. API Architecture
 
-Expected route groups:
+Implemented FastAPI route modules (`apps/backend/app/api/routes/`, mounted under `/api`):
 
 ```text
-/projects
-/scans
-/findings
-/dependencies
-/secrets
-/reports
-/analyzers
-/ai
-/settings
-/system
+/api/health                                  — API & SQLite liveness check
+/api/analyzers                               — registered analyzer status & binary availability
+/api/projects                                — GET/POST projects; GET/DELETE /projects/{id}; GET /projects/{id}/scans
+/api/projects/{project_id}/scans             — POST creates scan + enqueues BackgroundTasks run_scan
+/api/scans/{scan_id}                         — GET scan status, progress, correlation & risk summary
+/api/scans/{scan_id}/findings                — GET paginated/filtered findings for a scan
+/api/scans/{scan_id}/assessment              — GET explainable RiskAssessment
+/api/findings                                — GET cross-scan/cross-project findings explorer
+/api/reports/{scan_id}/summary               — GET report summary & compliance posture
+/api/reports/{scan_id}/export/{json,html,pdf}— GET downloadable JSON, HTML, or ReportLab PDF report
+/api/terminal/ws                             — WebSocket PTY stream (bash, sh, opencode, agy)
+/api/ai/status                               — GET availability & auth status for agy and opencode CLIs
+/api/projects/{project_id}/ai-scan           — POST async AI CLI scan via BackgroundTasks
+/api/scans/{scan_id}/comparison              — GET static-vs-AI differential comparison
+/api/projects/{project_id}/scan-comparison   — GET comparison between two explicit scan IDs
 ```
 
 Principles:
 
-- REST where the resource model fits naturally; avoid RPC-style endpoints unless there's a clear reason.
-- All request/response bodies validated via Pydantic models.
-- Consistent error response shape across the whole API. `Status: TBD` for exact error envelope.
-- Authentication/authorization appropriate for a **local** IPC/API architecture — this is not a multi-tenant cloud API, but the endpoint should still not be trivially abusable by arbitrary local processes. `Status: TBD`.
-- All job-like operations (scans, report generation) are async — the API creates a job and returns immediately; it never blocks on a long-running scan inside a normal HTTP request/response cycle.
+- REST where the resource model fits naturally; WebSocket is used for interactive PTY terminal streaming (`/api/terminal/ws`).
+- All request/response bodies validated via Pydantic models (mirrored in `packages/shared/typescript/src/index.ts`).
+- All long-running operations (static scans, AI scans) run asynchronously via FastAPI `BackgroundTasks` — the API creates the scan row and returns immediately.
+- Category views (dependencies, secrets, configuration) query `/api/scans/{id}/findings` or `/api/findings` with `category` filters rather than separate unimplemented endpoints.
+- Local API authentication is `Status: TBD` (tracked in `SECURITY.md` and `SUGGESTIONS.md`).
 
 ---
 
 ## 18. Asynchronous Processing
 
 ```text
-Desktop
-   ↓
+Desktop (Next.js / Tauri)
+   ↓  POST /api/projects/{id}/scans (or /ai-scan)
 FastAPI
+   ↓  Creates Scan row (status=pending) + schedules BackgroundTasks
+Background Task (run_scan / run_ai_scan_background)
+   ↓  Opens discrete SessionLocal() scopes
+Analysis Engine / AI CLI
    ↓
-Create Scan Job
-   ↓
-FastAPI
-   ↓
-Background Task
-   ↓
-Analyzer
-   ↓
-Database
-   ↓
-Frontend Poll/WebSocket/Event
+SQLite (~/.codesentinel/codesentinel.db)
+   ▲
+   │  Frontend polls GET /api/scans/{id} (usePolling)
+Desktop UI
 ```
 
-This architecture exists because scans can run for a long time (multiple analyzers over potentially large codebases) and the UI must remain responsive and show live progress. A synchronous request/response model would either time out or freeze the UI. The exact frontend update mechanism (polling vs. WebSocket vs. Tauri event) is `Status: TBD` and should be decided during Phase 5/12 implementation (see PLAN.md).
+This Zero-Docker architecture keeps scans non-blocking without external Redis/Celery daemons. Server-Sent Events (SSE) to replace frontend polling is tracked as a future improvement in `SUGGESTIONS.md`.
 
 ---
 
@@ -617,52 +609,14 @@ This architecture exists because scans can run for a long time (multiple analyze
 
 Design language: **modern, professional, developer-oriented, security-focused, subtly cyberpunk.**
 
-### Palette
+`DESIGN.md` is the single authoritative specification for the CodeSentinel design system (colors, typography, offline `lucide-react` icons, `@/components/ui/*` primitives, layout, responsiveness, and accessibility). Summary:
 
-```text
-Background:      #080A0F
-Surface:         #0D1117
-Surface 2:       #11161F
-Elevated:        #161C26
-Border:          #252D3A
+- **Palette:** `#080A0F` bg, `#0D1117` surface, `#11161F` surface-2, `#161C26` elevated, `#252D3A` border, `#8B5CF6` primary violet, `#22D3EE` secondary cyan, `#F43F5E` critical, `#F97316` high, `#EAB308` medium, `#38BDF8` low, `#22C55E` success.
+- **Typography:** `Inter` (`font-sans`) for UI text; `JetBrains Mono` (`font-mono`) for code, findings, and technical values.
+- **Icons:** `lucide-react` (offline bundle; no external icon CDN).
+- **Primary App Routes (`apps/desktop/src/app/`):** `/overview`, `/projects`, `/scan`, `/finding`, `/dependencies`, `/secrets`, `/configuration`, `/reports`, `/ai-analysis`, `/analyzer-status`, `/settings`, `/dependency-graph` (stub), `/metrics` (stub), plus the global embedded terminal drawer.
 
-Primary Violet:  #8B5CF6
-Secondary Cyan:  #22D3EE
-
-Critical:        #F43F5E
-High:            #F97316
-Medium:          #EAB308
-Low:             #38BDF8
-Success:         #22C55E
-```
-
-### Typography
-
-```text
-Inter / Geist Sans   — UI text
-JetBrains Mono        — code, findings, technical values
-```
-
-### Major UI Screens
-
-- Dashboard
-- Projects
-- Add Project
-- Project Overview
-- Scan Configuration
-- Active Scan
-- Findings
-- Finding Detail
-- Correlation
-- Dependencies
-- Secrets
-- Reports
-- AI Analysis
-- Analyzer Status
-- Settings
-- Command Palette
-
-`Status: Accepted` for palette/typography — this is the established design system and should not be redefined ad hoc by any agent (see AGENTS.md §8).
+`Status: Accepted` — any UI token or primitive changes must follow `DESIGN.md` and `AGENTS.md` §8.
 
 ---
 
@@ -749,18 +703,21 @@ Every feature tracked in `PLAN.md` should be tagged against one of these levels 
 | Decision | Status | Reason |
 |---|---|---|
 | Local-first | Accepted | Privacy and core project requirement |
-| Tauri | Accepted | Desktop/local-first architecture |
-| FastAPI | Accepted | Python analysis ecosystem |
-| SQLite | Accepted | Relational scan/finding model (Zero-Docker architecture) |
-| BackgroundTasks | Accepted | Async analysis (Zero-Docker architecture) |
-| Semgrep | Planned | Static security analysis |
-| Gitleaks | Planned | Secret detection |
-| OSV | Planned | Dependency vulnerabilities |
-| OpenCode | Planned | AI provider integration |
-| Local AI models | Proposed | Alternative to hosted AI providers |
-| Exact risk-score formula | TBD | Requires research/validation before finalizing (§14) |
-| Correlation algorithm/thresholds | TBD | Requires research/validation before finalizing (§13) |
-| Local API auth mechanism | TBD | Needs design appropriate for local-only IPC (§17) |
+| Tauri v2 | Accepted | Lightweight native desktop shell with filesystem access |
+| FastAPI | Accepted | Typed Python API & ecosystem integration |
+| SQLite (Zero-Docker) | Accepted | Local-first relational persistence (`~/.codesentinel/codesentinel.db`, `PRAGMA foreign_keys=ON`); supersedes PostgreSQL |
+| FastAPI BackgroundTasks | Accepted | Zero-Docker async scan & AI job execution with discrete `SessionLocal` scopes; supersedes Celery + Redis |
+| PostgreSQL + Redis + Celery + Docker Compose | Superseded | Replaced on 2026-08-31 by Zero-Docker SQLite + `BackgroundTasks` to eliminate daemon/container setup |
+| Semgrep | Accepted | Implemented static SAST analyzer (`engine/analyzers/semgrep`) |
+| Gitleaks | Accepted | Implemented secret detector with `--redact` (`engine/analyzers/gitleaks`) |
+| OSV (`DependencyAnalyzer`) | Accepted | Implemented lockfile/manifest CVE lookup against `api.osv.dev` with graceful offline fallback |
+| Tree-sitter | Accepted | Implemented AST structural checks (`engine/analyzers/tree_sitter`) |
+| `agy` & `opencode` AI CLIs | Accepted | Implemented optional local CLI AI agents + differential comparison (`ai_service.py`) |
+| `OpenAICompatAIProvider` | Accepted | Pluggable OpenAI-compatible/local inference provider behind `AIProvider` (`engine/ai/`) |
+| ReportLab PDF export | Accepted | Offline audit-grade PDF generation (`report_service.py`) |
+| Exact risk-score formula calibration | TBD | `codesentinel-risk-v1` is active; empirical calibration ongoing (§14) |
+| Correlation algorithm/thresholds | TBD | Proximity/differential matching implemented; cross-analyzer graph thresholds need validation (§13) |
+| Local API auth mechanism | TBD | Needs per-session token design for local IPC/WebSocket protection (`SECURITY.md`) |
 
 New major architectural decisions must be appended here, not decided silently elsewhere.
 

@@ -1,22 +1,19 @@
-# CodeSentinel AI Project Context
+# CodeSentinel AI Grounding Context (Redirect)
 
-This directory contains the shared project context used by AI coding
-agents and developers.
+> **Important:** All canonical AI-grounding documents live at the **repository root**, not inside `.ai/`.
+> Stale duplicates previously in `.ai/` (which referenced the superseded PostgreSQL/Redis/Celery/Docker Compose stack and earlier phases) have been removed so agents cannot read conflicting context.
 
-## Authority
+## Canonical Root Documents
 
--   `PROJECT.md` --- what CodeSentinel is and its scope.
--   `ARCHITECTURE.md` --- how the system is structured and which
-    technologies/boundaries it uses.
--   `PLAN.md` --- the ordered, living development plan.
--   `DESIGN.md` --- UI/UX and HCI design system.
--   `AGENTS.md` --- rules and workflow for AI coding agents.
--   `SECURITY.md` --- security engineering constraints and threat
-    boundaries.
--   `DECISIONS.md` --- significant technical decisions and their
-    rationale.
--   `SKILLS.md` --- skill/tool/dependency discovery rules.
--   `SUGGESTIONS.md` --- ideas that are not approved work.
+| File | Role |
+|---|---|
+| [`../PROJECT.md`](../PROJECT.md) | What CodeSentinel is, Zero-Docker SQLite + `BackgroundTasks` architecture, scope, core invariants, and Decision Log. |
+| [`../STATE.md`](../STATE.md) | Verified current snapshot of the codebase (implemented API routes, analyzers, UI screens vs. stubs, and open drift). |
+| [`../PLAN.md`](../PLAN.md) | Living execution plan, phase history, active task (Phase 21), and dependencies. |
+| [`../AGENTS.md`](../AGENTS.md) | Operating rules, workflow, escalation gates, and documentation-sync rules for AI agents. |
+| [`../SECURITY.md`](../SECURITY.md) | Threat model, trust boundaries, PTY/Tauri rules, and open security hardening items. |
+| [`../DESIGN.md`](../DESIGN.md) | Authoritative UI/UX design system (palette, typography, offline `lucide-react` icons, `@/components/ui/*` primitives, accessibility). |
+| [`../SKILLS.md`](../SKILLS.md) | Package, CLI, and tool capability registry (`Installed` / `Available` / `Superseded`). |
+| [`../SUGGESTIONS.md`](../SUGGESTIONS.md) | Deferred ideas and architectural proposals (`SUG-001`–`SUG-010`). |
 
-`PLAN.md` is the only source for what should be worked on next. These
-documents must stay concise and consistent with the repository.
+Do **not** recreate parallel grounding files inside `.ai/`. Read and update the root files directly.

@@ -10,48 +10,38 @@
 
 ```text
 Phase:
-Phase 20 — Capstone Polish & Verification
+Phase 21 — Grounding, UI Consistency & Security Hardening
 
 Task:
-End-to-End AI Scan Verification, Differential Benchmarking, Model Selection & Cascade Deletion (Completed)
+AI-Grounding Consolidation, UI Design-System Unification, Security Hardening & CI Zero-Docker Alignment
 
 Status:
-Complete / Verified End-to-End
+In Progress (1/5 subtasks complete)
 
 Owner:
 Developer + Agent
 
 Started:
-2026-09-19
+2026-12-01
 
 Dependencies:
-Phase 1-20 completion, local AI CLI engines (agy/opencode), SQLite scan models
+Phases 0–20 baseline, PROJECT.md, STATE.md, DESIGN.md, SECURITY.md
 
-Runtime Environment:
-- Backend: http://127.0.0.1:8000 (FastAPI + SQLite, auto-initialized tables via lifespan in main.py)
-- Frontend: http://localhost:3000 (Next.js 16.3.1 + Tauri desktop shell)
-- Python venv: /home/kal/CodeSentinel/.venv/ (pytest tests/unit/: 94 passed, 3 skipped)
-- Desktop check: npm run typecheck -w @codesentinel/desktop (0 errors)
-- Demo test codebase: /home/kal/vulnerable-test-app (Project #1: Scan #1 = 101 static findings; Scan #2 = 26 real AI findings)
+Runtime Environment (general):
+- Backend: http://127.0.0.1:8000 (FastAPI + SQLite ~/.codesentinel/codesentinel.db, auto-initialized via lifespan)
+- Frontend: http://localhost:3000 (Next.js 16.3.1 + Tauri v2 desktop shell)
+- Python venv: .venv/ (pytest tests/unit/, tests/integration/, tests/security/, ruff)
+- Desktop checks: npm run typecheck -w @codesentinel/desktop, npm run lint -w @codesentinel/desktop, npm run build -w @codesentinel/desktop
 
-Accomplishments & Verified Features:
-- Enforced SQLite foreign key cascading (`PRAGMA foreign_keys=ON`) and implemented explicit multi-table deletion (`delete_project` purges RiskAssessments, Findings, Scans, and Project records) to prevent orphaned ghost data.
-- Added permanent Project Deletion UI modal on `/projects` page with safety confirmations and immediate cache invalidation.
-- Fixed OpenCode 45% freeze by adding `check_opencode_credentials()`. Headless scans fail fast with clear notification when unauthenticated, guiding users to run `opencode auth`.
-- Set default AI provider to Google Antigravity CLI (`agy`) which is pre-authenticated on the system.
-- Added AI Model selection dropdown (`model` parameter) across backend API (`AIScanRequest`), CLI invocation flags (`-m` for OpenCode, `--model` for `agy`), and frontend `/ai-analysis` UI.
-- Separated Cross-Engine Differential Comparison into 3 distinct sections: (1) Corroborated Findings, (2) Threats Missed by Static Scan (AI-Exclusive Discoveries), and (3) Deterministic Static-Only Rules.
-- Audit-grade PDF report generation directly extracted from scan data via ReportLab.
-- LiveVulnerabilityIDE with AI fix copilot and smooth AI scan progress tracking.
-- Fixed SQLAlchemy Mutable JSON Bug in `app/services/ai_service.py` using `flag_modified(scan, "correlation")`.
-- End-to-End AI Scan Execution on Project #1: 14.5KB JSON AST extracted and 26 normalized AI findings persisted.
-
-Next / Handover:
-- Final capstone demonstration run and presentation walkthrough.
-- Package Tauri desktop distribution artifacts if requested.
+Next / Active Subtasks:
+1. [x] AI-grounding docs consolidation (root canonical docs + .ai/ redirect)
+2. [ ] UI design-token & primitive unification (globals.css, @codesentinel/shared, format.ts, lucide-react offline icons)
+3. [ ] UI shell responsiveness, page consistency & artifact fixes
+4. [ ] Backend/Tauri security hardening (terminal.py, reports.py, source.py, tauri.conf.json CSP, SQLite WAL, finding status PATCH)
+5. [ ] CI/scripts alignment for Zero-Docker SQLite & verification
 ```
 
-> Keep this section current. Every meaningful work session should start by reading it and end by updating it.
+> Keep this section current. Every meaningful work session should start by reading it and end by updating it. Also consult `STATE.md` for verified codebase status and open drift.
 
 ---
 
@@ -108,16 +98,16 @@ The initial implementation focuses on building a polished CodeSentinel interface
 **Status:** `COMPLETED`
 
 ```text
-[x] Create repository structure (apps/desktop, apps/backend, apps/shared, packages/*)
+[x] Create repository structure (apps/desktop, apps/backend, packages/shared)
 [x] Create PROJECT.md
 [x] Create AGENTS.md
 [x] Create PLAN.md
 [x] Create SKILLS.md
-[-] Create SUGGESTIONS.md
+[x] Create SUGGESTIONS.md
 [x] Initialize Git workflow (main branch, conventional commits)
-[x] Configure development environment (Docker Compose for Postgres/Redis)
-[-] Create .env.example
-[-] Create base README
+[~] Configure development environment (Docker Compose for Postgres/Redis — superseded 2026-08-31 by Zero-Docker SQLite + BackgroundTasks)
+[x] Create .env.example
+[x] Create base README
 ```
 
 ---
@@ -248,7 +238,7 @@ Use mock data initially. Do not couple dashboard components directly to a specif
 [x] Polling integration for live updates
 ```
 
-The UI should be built ready for eventual Celery/WebSocket/event integration (see `PROJECT.md` §18) — even while using mock/simulated progress data now.
+*(Historical Phase 5 note: the UI was built ready for async scan updates; backend now runs via FastAPI `BackgroundTasks` + SQLite, with `usePolling` active and SSE deferred to `SUGGESTIONS.md` `SUG-006`.)*
 
 ---
 
@@ -324,10 +314,10 @@ AI UI must not require the AI backend to exist yet — build against mock/stubbe
 ```text
 [x] FastAPI project
 [x] Configuration
-[x] Database connection
+[x] Database connection (SQLite Zero-Docker; superseded PostgreSQL on 2026-08-31)
 [x] SQLAlchemy
 [x] Alembic
-[x] PostgreSQL
+[~] PostgreSQL (superseded 2026-08-31 by Zero-Docker SQLite ~/.codesentinel/codesentinel.db)
 [x] Core models
 [x] API error handling
 [x] Health endpoints
@@ -351,14 +341,14 @@ AI UI must not require the AI backend to exist yet — build against mock/stubbe
 ## 15. Phase 12 — Scan Job System
 
 ```text
-[x] Redis
-[x] Celery
+[~] Redis (superseded 2026-08-31 by Zero-Docker FastAPI BackgroundTasks)
+[~] Celery (superseded 2026-08-31 by Zero-Docker FastAPI BackgroundTasks)
 [x] Scan job model
 [x] Job creation API
-[x] Worker
+[x] Worker (FastAPI BackgroundTasks async runner)
 [x] Job status
 [x] Progress reporting
-[x] Cancellation
+[ ] Cancellation (no cancel endpoint yet — tracked in Phase 21 / SUGGESTIONS.md)
 [x] Failure handling
 ```
 
@@ -480,6 +470,8 @@ AI must remain optional at every step — see `PROJECT.md` §6.
 
 ## 23. Phase 20 — Capstone Polish
 
+**Status:** `COMPLETED` (verified end-to-end 2026-09-19)
+
 ```text
 [x] UI polish
 [x] Accessibility review
@@ -492,6 +484,25 @@ AI must remain optional at every step — see `PROJECT.md` §6.
 [x] Demo workflow
 [x] Final report
 [x] Presentation
+[x] SQLite cascade deletion (`PRAGMA foreign_keys=ON` + `delete_project` cleanup)
+[x] AI CLI integration (`agy` default + `opencode` credential pre-check + model selection)
+[x] Cross-engine differential comparison & ReportLab PDF export
+```
+
+---
+
+## 23A. Phase 21 — Grounding, UI Consistency & Security Hardening
+
+**Status:** `IN PROGRESS`
+
+**Goal:** Eliminate doc/code drift, unify UI tokens and offline icons under `DESIGN.md`, remediate verified security hardening gaps (`SECURITY.md` §4), and align CI/scripts with the Zero-Docker SQLite architecture.
+
+```text
+[x] AI-grounding docs consolidation (`AGENTS.md`, `PROJECT.md`, `SECURITY.md`, `STATE.md`, `DESIGN.md`, `PLAN.md`, `SKILLS.md`, `SUGGESTIONS.md`)
+[ ] UI design-token & primitive unification (`globals.css`, `@codesentinel/shared`, `format.ts`, `lucide-react` offline icons)
+[ ] UI shell responsiveness, page consistency & artifact fixes
+[ ] Backend/Tauri security hardening (`terminal.py`, `reports.py`, `source.py`, `tauri.conf.json` CSP, SQLite WAL, finding status PATCH)
+[ ] CI/scripts alignment for Zero-Docker SQLite & verification
 ```
 
 ---
@@ -511,6 +522,19 @@ AI must remain optional at every step — see `PROJECT.md` §6.
 ## 25. Plan Change Log
 
 ```text
+### 2026-12-01
+Changed:
+- Consolidated all canonical AI-grounding documentation at the repository root (`AGENTS.md`, `PROJECT.md`, `PLAN.md`, `SKILLS.md`, `SUGGESTIONS.md`) and created `STATE.md`, `DESIGN.md`, and `SECURITY.md`.
+- Removed stale duplicate `.ai/*.md` files and turned `.ai/README.md` into a pointer to the canonical root documents.
+- Added Phase 21 — Grounding, UI Consistency & Security Hardening to track UI token/icon unification, responsive shell fixes, backend/Tauri hardening (`SEC-01`–`SEC-07`), and Zero-Docker CI/scripts alignment.
+- Marked Phase 0/10/12 PostgreSQL/Redis/Celery/Docker Compose items as superseded `[~]` by Zero-Docker SQLite + FastAPI `BackgroundTasks` (preserving historical context).
+
+Reason:
+Root and `.ai/` docs had drifted apart with stale Postgres/Redis/Celery/Phase-1 claims, and codebase audit identified concrete UI token/CDN drift, security hardening items, and Postgres CI drift.
+
+Impact:
+Single canonical root grounding suite aligned with actual repository code; clear remaining backlog in Phase 21.
+
 ### 2026-09-05
 Changed:
 - Fixed backend scan schema serialization (Scan.risk_score property & assessment fallback).
@@ -599,9 +623,12 @@ The plan is allowed to change, but:
 
 ## 30. Document Responsibilities (Reference)
 
-- `PROJECT.md` answers: **What is CodeSentinel?**
-- `PLAN.md` (this file) answers: **What are we building next?**
-- `AGENTS.md` answers: **How should AI agents work?**
+- `PROJECT.md` answers: **What is CodeSentinel?** (architecture, scope, core invariants, decision log)
+- `STATE.md` answers: **What exists in the repo right now?** (verified routes, analyzers, UI screens vs stubs, open drift)
+- `PLAN.md` (this file) answers: **What are we building next?** (execution phases, active task, dependencies)
+- `AGENTS.md` answers: **How should AI agents work?** (workflow, rules, escalation boundaries)
+- `SECURITY.md` answers: **What are our threat boundaries & hardening rules?**
+- `DESIGN.md` answers: **What is the authoritative UI/UX design system?**
 - `SKILLS.md` answers: **What capabilities/tools can agents use?**
 - `SUGGESTIONS.md` answers: **What ideas and improvements are worth considering?**
 
