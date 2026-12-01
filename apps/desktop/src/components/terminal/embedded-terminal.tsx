@@ -1,6 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import type { FitAddon } from "@xterm/addon-fit";
+import type { Terminal } from "@xterm/xterm";
+import { Eraser, RotateCw, Terminal as TerminalIcon, X } from "lucide-react";
+
 import { cn } from "@/lib/utils";
 
 export interface EmbeddedTerminalProps {
@@ -23,8 +27,8 @@ export function EmbeddedTerminal({
   const containerRef = useRef<HTMLDivElement>(null);
   const [status, setStatus] = useState<"connecting" | "connected" | "disconnected" | "error">("connecting");
   const wsRef = useRef<WebSocket | null>(null);
-  const termRef = useRef<any>(null);
-  const fitAddonRef = useRef<any>(null);
+  const termRef = useRef<Terminal | null>(null);
+  const fitAddonRef = useRef<FitAddon | null>(null);
 
   useEffect(() => {
     let isMounted = true;
@@ -33,8 +37,8 @@ export function EmbeddedTerminal({
       if (!containerRef.current) return;
 
       // Dynamically import xterm to ensure no SSR execution
-      const { Terminal } = await import("@xterm/xterm");
-      const { FitAddon } = await import("@xterm/addon-fit");
+      const { Terminal: XTerm } = await import("@xterm/xterm");
+      const { FitAddon: XTermFitAddon } = await import("@xterm/addon-fit");
 
       if (!isMounted || !containerRef.current) return;
 
@@ -43,38 +47,38 @@ export function EmbeddedTerminal({
         termRef.current.dispose();
       }
 
-      const term = new Terminal({
+      const term = new XTerm({
         cursorBlink: true,
         fontSize: 13,
         lineHeight: 1.25,
-        fontFamily: "'JetBrains Mono', monospace",
+        fontFamily: "var(--font-jetbrains), 'JetBrains Mono', monospace",
         theme: {
-          background: "#080C14",
-          foreground: "#E2E8F0",
-          cursor: "#5DE6FF",
-          cursorAccent: "#050710",
-          selectionBackground: "rgba(160, 120, 255, 0.35)",
-          black: "#0B1018",
-          red: "#FFB4AB",
-          green: "#5DE6FF",
-          yellow: "#FFB869",
-          blue: "#D0BCFF",
-          magenta: "#A078FF",
-          cyan: "#2FD9F4",
-          white: "#E2E8F0",
-          brightBlack: "#475569",
-          brightRed: "#FFB4AB",
-          brightGreen: "#A2EEFF",
-          brightYellow: "#FFDCBB",
-          brightBlue: "#E9DDFF",
-          brightMagenta: "#D0BCFF",
-          brightCyan: "#5DE6FF",
+          background: "#0D1117",
+          foreground: "#F4F4F5",
+          cursor: "#22D3EE",
+          cursorAccent: "#080A0F",
+          selectionBackground: "rgba(139, 92, 246, 0.35)",
+          black: "#080A0F",
+          red: "#F43F5E",
+          green: "#22C55E",
+          yellow: "#EAB308",
+          blue: "#38BDF8",
+          magenta: "#8B5CF6",
+          cyan: "#22D3EE",
+          white: "#F4F4F5",
+          brightBlack: "#64748B",
+          brightRed: "#FB7185",
+          brightGreen: "#4ADE80",
+          brightYellow: "#FACC15",
+          brightBlue: "#7DD3FC",
+          brightMagenta: "#A78BFA",
+          brightCyan: "#67E8F9",
           brightWhite: "#FFFFFF",
         },
         convertEol: true,
       });
 
-      const fitAddon = new FitAddon();
+      const fitAddon = new XTermFitAddon();
       term.loadAddon(fitAddon);
 
       term.open(containerRef.current);
@@ -207,57 +211,61 @@ export function EmbeddedTerminal({
   };
 
   return (
-    <div className={cn("flex flex-col h-full bg-[#080C14] border border-outline-variant rounded-lg overflow-hidden", className)}>
+    <div className={cn("flex h-full flex-col overflow-hidden rounded-lg border border-border bg-surface", className)}>
       {/* Terminal Toolbar */}
-      <div className="flex items-center justify-between px-3 py-1.5 bg-[#0B1018] border-b border-outline-variant text-xs select-none">
-        <div className="flex items-center gap-2 font-[JetBrains_Mono]">
-          <span className="material-symbols-outlined text-[16px] text-primary">terminal</span>
-          <span className="text-on-surface font-semibold capitalize">{cmd}</span>
+      <div className="flex select-none items-center justify-between border-b border-border bg-surface-2 px-3 py-1.5 text-xs">
+        <div className="flex items-center gap-2 font-mono">
+          <TerminalIcon className="size-4 text-primary" aria-hidden="true" />
+          <span className="font-semibold capitalize text-foreground">{cmd}</span>
           {projectId && (
-            <span className="text-on-surface-variant text-[11px] bg-surface-container px-1.5 py-0.5 rounded border border-outline-variant/40">
+            <span className="rounded border border-border bg-elevated px-1.5 py-0.5 text-[11px] text-muted-foreground">
               Project #{projectId}
             </span>
           )}
-          <span className="flex items-center gap-1 text-[11px] ml-2">
+          <span className="ml-2 flex items-center gap-1.5 text-[11px]">
             <span
               className={cn(
-                "w-2 h-2 rounded-full",
+                "size-2 rounded-full",
                 status === "connected" && "bg-secondary animate-pulse",
-                status === "connecting" && "bg-tertiary animate-ping",
-                status === "disconnected" && "bg-on-surface-variant/50",
-                status === "error" && "bg-error"
+                status === "connecting" && "bg-high animate-ping",
+                status === "disconnected" && "bg-muted-foreground/50",
+                status === "error" && "bg-critical"
               )}
             />
-            <span className="text-on-surface-variant text-[10px] uppercase">{status}</span>
+            <span className="text-[10px] uppercase text-muted-foreground">{status}</span>
           </span>
         </div>
 
-        <div className="flex items-center gap-1 text-on-surface-variant">
+        <div className="flex items-center gap-1 text-muted-foreground">
           <button
+            type="button"
             onClick={handleClear}
             title="Clear terminal"
-            className="p-1 hover:text-on-surface hover:bg-surface-container-high rounded transition-colors text-[11px] flex items-center gap-1 font-[JetBrains_Mono] px-2"
+            className="flex cursor-pointer items-center gap-1 rounded px-2 py-1 font-mono text-[11px] transition-colors hover:bg-elevated hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <span className="material-symbols-outlined text-[14px]">cleaning_services</span>
+            <Eraser className="size-3.5" aria-hidden="true" />
             Clear
           </button>
           {status === "disconnected" && (
             <button
+              type="button"
               onClick={handleReconnect}
               title="Restart session"
-              className="p-1 hover:text-on-surface hover:bg-surface-container-high rounded transition-colors text-[11px] flex items-center gap-1 font-[JetBrains_Mono] px-2 text-secondary"
+              className="flex cursor-pointer items-center gap-1 rounded px-2 py-1 font-mono text-[11px] text-secondary transition-colors hover:bg-elevated hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <span className="material-symbols-outlined text-[14px]">refresh</span>
+              <RotateCw className="size-3.5" aria-hidden="true" />
               Restart
             </button>
           )}
           {onClose && (
             <button
+              type="button"
               onClick={onClose}
               title="Close terminal"
-              className="p-1 hover:text-error hover:bg-surface-container-high rounded transition-colors"
+              aria-label="Close terminal"
+              className="cursor-pointer rounded p-1 transition-colors hover:bg-elevated hover:text-critical focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <span className="material-symbols-outlined text-[16px]">close</span>
+              <X className="size-4" aria-hidden="true" />
             </button>
           )}
         </div>
@@ -266,7 +274,7 @@ export function EmbeddedTerminal({
       {/* Terminal Canvas Container */}
       <div
         ref={containerRef}
-        className="flex-1 w-full h-full p-2 overflow-hidden focus:outline-none"
+        className="h-full w-full flex-1 overflow-hidden p-2 focus:outline-none"
         style={{ minHeight: "180px" }}
       />
     </div>

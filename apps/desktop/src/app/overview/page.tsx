@@ -5,39 +5,39 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import {
+  Activity,
+  ArrowRight,
+  BarChart3,
+  Brain,
+  Bug,
+  Code2,
+  Folder,
+  FolderOpen,
+  KeyRound,
+  Loader2,
+  Lock,
+  Network,
+  Package,
+  Play,
+  Plus,
+  Radar,
+  Shield,
+  ShieldAlert,
+  ShieldCheck,
+} from "lucide-react";
 import { toast } from "sonner";
-import type { Finding, FindingsPage, Project, RiskAssessment, Scan, Severity } from "@codesentinel/shared";
+import type { FindingsPage, Project, RiskAssessment, Scan, Severity } from "@codesentinel/shared";
 
 import { NewProjectDialog } from "@/components/new-project-dialog";
 import { NewScanDialog } from "@/components/new-scan-dialog";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { SEVERITY_ICONS, SeverityBadge } from "@/components/ui/severity-badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api, ApiError } from "@/lib/api";
-import { SEVERITY_LABELS, SEVERITY_TEXT_CLASSES } from "@/lib/format";
+import { SEVERITY_BORDER_CLASSES, SEVERITY_TEXT_CLASSES } from "@/lib/format";
 import { cn } from "@/lib/utils";
-
-const SEVERITY_BORDER: Record<Severity, string> = {
-  critical: "border-l-2 border-l-error",
-  high: "border-l-2 border-l-tertiary",
-  medium: "border-l-2 border-l-secondary",
-  low: "border-l-2 border-l-outline",
-  info: "border-l-2 border-l-outline-variant",
-};
-
-const SEVERITY_ICON: Record<Severity, string> = {
-  critical: "dangerous",
-  high: "warning",
-  medium: "report",
-  low: "info",
-  info: "help",
-};
-
-const SEVERITY_BADGE_CLASSES: Record<Severity, string> = {
-  critical: "bg-error/15 text-error ring-1 ring-error/30",
-  high: "bg-tertiary/15 text-tertiary ring-1 ring-tertiary/30",
-  medium: "bg-secondary/15 text-secondary ring-1 ring-secondary/30",
-  low: "bg-outline/15 text-on-surface-variant ring-1 ring-outline/30",
-  info: "bg-outline-variant/15 text-on-surface-variant ring-1 ring-outline-variant/30",
-};
 
 export default function OverviewDashboardPage() {
   const router = useRouter();
@@ -98,9 +98,9 @@ export default function OverviewDashboardPage() {
 
   if (projects === null) {
     return (
-      <div className="max-w-[1440px] mx-auto space-y-6">
+      <div className="mx-auto max-w-[1440px] space-y-6">
         <Skeleton className="h-20 w-full rounded-xl" />
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
           <Skeleton className="h-28 rounded-xl" />
           <Skeleton className="h-28 rounded-xl" />
           <Skeleton className="h-28 rounded-xl" />
@@ -127,7 +127,7 @@ export default function OverviewDashboardPage() {
         ? Math.round(assessment.overall_score)
         : null;
 
-  // Severity counts from latest assessment or estimated from total findings
+  // Severity counts from latest assessment
   const severityCounts = assessment?.breakdown?.severity_counts ?? {
     critical: 0,
     high: 0,
@@ -136,63 +136,60 @@ export default function OverviewDashboardPage() {
     info: 0,
   };
 
-  // If literally 0 projects in workspace, show onboarding state
+  // Onboarding state when 0 projects exist
   if (totalProjects === 0) {
     return (
-      <div className="max-w-[1440px] mx-auto flex min-h-[75vh] items-center justify-center p-4">
-        <div className="relative w-full max-w-[620px] rounded-2xl border border-outline-variant bg-surface-container-low p-8 text-center tech-shadow cyber-glow overflow-hidden">
-          <div className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-80 h-80 rounded-full bg-primary/10 blur-3xl" />
-          <div className="pointer-events-none absolute -bottom-24 left-1/2 -translate-x-1/2 w-80 h-80 rounded-full bg-secondary/10 blur-3xl" />
+      <div className="mx-auto flex min-h-[75vh] max-w-[1440px] items-center justify-center p-4">
+        <div className="relative w-full max-w-[620px] overflow-hidden rounded-2xl border border-border bg-surface p-8 text-center tech-shadow cyber-glow">
+          <div className="pointer-events-none absolute -top-24 left-1/2 h-80 w-80 -translate-x-1/2 rounded-full bg-primary/10 blur-3xl" />
+          <div className="pointer-events-none absolute -bottom-24 left-1/2 h-80 w-80 -translate-x-1/2 rounded-full bg-secondary/10 blur-3xl" />
 
-          <div className="relative mx-auto mb-5 flex size-20 items-center justify-center rounded-2xl border border-primary/30 bg-primary/10 shadow-[0_0_25px_rgba(208,188,255,0.2)]">
-            <span className="material-symbols-outlined text-4xl text-primary" style={{ fontVariationSettings: "'FILL' 1" }}>
-              security
-            </span>
-            <div className="absolute -top-1 -right-1 size-3 rounded-full bg-secondary animate-ping" />
-            <div className="absolute -top-1 -right-1 size-3 rounded-full bg-secondary" />
+          <div className="relative mx-auto mb-5 flex size-20 items-center justify-center rounded-2xl border border-primary/30 bg-primary/10 cyber-glow">
+            <Shield className="size-10 text-primary" aria-hidden="true" />
+            <div className="absolute -right-1 -top-1 size-3 rounded-full bg-secondary animate-ping" />
+            <div className="absolute -right-1 -top-1 size-3 rounded-full bg-secondary" />
           </div>
 
-          <h3 className="mb-2 text-2xl font-bold tracking-tight text-on-surface font-[Inter]">
+          <h2 className="mb-2 font-sans text-2xl font-bold tracking-tight text-foreground">
             Welcome to CodeSentinel
-          </h3>
-          <p className="mx-auto mb-6 max-w-[460px] text-sm leading-relaxed text-on-surface-variant font-[Inter]">
-            Local-First Secure Source Code Analysis & Risk Assessment. Start by registering a local directory on this machine or a remote GitHub repository.
+          </h2>
+          <p className="mx-auto mb-6 max-w-[460px] font-sans text-sm leading-relaxed text-muted-foreground">
+            Local-First Secure Source Code Analysis &amp; Risk Assessment. Start by registering a local directory on this machine or a remote GitHub repository.
           </p>
 
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-3 mb-8 relative z-10">
+          <div className="relative z-10 mb-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
             <NewProjectDialog
               onCreated={load}
               trigger={
-                <button className="w-full sm:w-auto flex items-center justify-center gap-2 rounded-xl bg-primary px-6 py-3 text-sm font-semibold text-on-primary transition-all duration-200 hover:bg-primary/90 hover:scale-[1.02] shadow-[0_0_15px_rgba(208,188,255,0.25)] cursor-pointer">
-                  <span className="material-symbols-outlined text-lg">add</span>
+                <Button type="button" size="lg" className="w-full sm:w-auto cyber-glow">
+                  <Plus className="size-4" aria-hidden="true" />
                   Add First Project
-                </button>
+                </Button>
               }
             />
-            <Link
-              href="/analyzer-status"
-              className="w-full sm:w-auto flex items-center justify-center gap-2 rounded-xl border border-outline-variant bg-surface-container hover:bg-surface-container-high px-6 py-3 text-sm font-semibold text-on-surface transition-all duration-200 hover:border-primary/50"
-            >
-              <span className="material-symbols-outlined text-lg text-secondary">monitor_heart</span>
-              Check Analyzers
-            </Link>
+            <Button asChild variant="outline" size="lg" className="w-full sm:w-auto">
+              <Link href="/analyzer-status">
+                <Activity className="size-4 text-secondary" aria-hidden="true" />
+                Check Analyzers
+              </Link>
+            </Button>
           </div>
 
-          <div className="border-t border-outline-variant/60 pt-5">
-            <h4 className="text-[11px] font-bold text-on-surface-variant font-[JetBrains_Mono] uppercase tracking-wider mb-3">
+          <div className="border-t border-border pt-5">
+            <h3 className="mb-3 font-mono text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
               Included Security Engines
-            </h4>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs font-[JetBrains_Mono] text-on-surface">
-              <div className="p-2.5 rounded-lg bg-surface border border-outline-variant/40 flex items-center gap-2">
-                <span className="material-symbols-outlined text-secondary text-base">code</span>
+            </h3>
+            <div className="grid grid-cols-1 gap-3 font-mono text-xs text-foreground sm:grid-cols-3">
+              <div className="flex items-center gap-2 rounded-lg border border-border bg-surface-2 p-2.5">
+                <Code2 className="size-4 shrink-0 text-secondary" aria-hidden="true" />
                 <span>Semgrep SAST</span>
               </div>
-              <div className="p-2.5 rounded-lg bg-surface border border-outline-variant/40 flex items-center gap-2">
-                <span className="material-symbols-outlined text-tertiary text-base">key</span>
+              <div className="flex items-center gap-2 rounded-lg border border-border bg-surface-2 p-2.5">
+                <KeyRound className="size-4 shrink-0 text-high" aria-hidden="true" />
                 <span>Gitleaks Secrets</span>
               </div>
-              <div className="p-2.5 rounded-lg bg-surface border border-outline-variant/40 flex items-center gap-2">
-                <span className="material-symbols-outlined text-primary text-base">inventory_2</span>
+              <div className="flex items-center gap-2 rounded-lg border border-border bg-surface-2 p-2.5">
+                <Package className="size-4 shrink-0 text-primary" aria-hidden="true" />
                 <span>OSV Dependencies</span>
               </div>
             </div>
@@ -203,19 +200,19 @@ export default function OverviewDashboardPage() {
   }
 
   return (
-    <div className="max-w-[1440px] mx-auto space-y-6 pb-10">
+    <div className="mx-auto max-w-[1440px] space-y-6 pb-10">
       {/* Header */}
-      <header className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border-b border-outline-variant/60 pb-5">
+      <header className="flex flex-col items-start justify-between gap-4 border-b border-border pb-5 md:flex-row md:items-center">
         <div>
-          <div className="flex items-center gap-2.5 mb-1">
-            <h2 className="text-2xl md:text-3xl font-bold tracking-tight text-on-surface font-[Inter]">
+          <div className="mb-1 flex flex-wrap items-center gap-2.5">
+            <h2 className="font-sans text-2xl font-bold tracking-tight text-foreground md:text-3xl">
               Security Command Center
             </h2>
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold font-[JetBrains_Mono] uppercase bg-secondary/10 text-secondary border border-secondary/30">
+            <Badge variant="outline" className="rounded-full border-secondary/30 bg-secondary/10 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase text-secondary">
               Workspace Live
-            </span>
+            </Badge>
           </div>
-          <p className="text-sm text-on-surface-variant font-[Inter]">
+          <p className="font-sans text-sm text-muted-foreground">
             Aggregated security posture, threat intelligence, and project inventory across your local workspace.
           </p>
         </div>
@@ -223,45 +220,44 @@ export default function OverviewDashboardPage() {
         <div className="flex flex-wrap items-center gap-2.5">
           <NewScanDialog
             trigger={
-              <button className="bg-primary hover:bg-primary/90 text-on-primary px-4 py-2 rounded-lg text-xs font-semibold font-[JetBrains_Mono] flex items-center gap-1.5 shadow-[0_0_12px_rgba(208,188,255,0.2)] transition-all cursor-pointer hover:scale-[1.02]">
-                <span className="material-symbols-outlined text-base">radar</span>
+              <Button type="button" size="sm" className="font-mono text-xs cyber-glow">
+                <Radar className="size-4" aria-hidden="true" />
                 Run Scan
-              </button>
+              </Button>
             }
           />
           <NewProjectDialog
             onCreated={load}
             trigger={
-              <button className="bg-surface-container border border-outline-variant hover:border-primary/50 text-on-surface px-4 py-2 rounded-lg text-xs font-semibold font-[JetBrains_Mono] flex items-center gap-1.5 transition-colors cursor-pointer hover:bg-surface-container-high">
-                <span className="material-symbols-outlined text-base text-primary">add</span>
+              <Button type="button" variant="outline" size="sm" className="font-mono text-xs">
+                <Plus className="size-4 text-primary" aria-hidden="true" />
                 Add Target
-              </button>
+              </Button>
             }
           />
-          <Link
-            href="/reports"
-            className="bg-transparent border border-outline-variant hover:border-outline text-on-surface px-3.5 py-2 rounded-lg text-xs font-semibold font-[JetBrains_Mono] flex items-center gap-1.5 transition-colors hover:bg-surface-container"
-          >
-            <span className="material-symbols-outlined text-base text-secondary">assessment</span>
-            Reports
-          </Link>
+          <Button asChild variant="outline" size="sm" className="bg-transparent font-mono text-xs">
+            <Link href="/reports">
+              <BarChart3 className="size-4 text-secondary" aria-hidden="true" />
+              Reports
+            </Link>
+          </Button>
         </div>
       </header>
 
       {/* Workspace At-A-Glance Bento Stats */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
         {/* Monitored Projects */}
-        <div className="bg-surface-container-low border border-outline-variant/60 rounded-xl p-4 tech-shadow relative overflow-hidden group hover:border-primary/40 transition-colors">
-          <div className="flex justify-between items-start mb-2">
-            <span className="text-[11px] font-bold text-on-surface-variant font-[JetBrains_Mono] uppercase tracking-wider">
+        <div className="group relative overflow-hidden rounded-xl border border-border bg-surface p-4 tech-shadow transition-colors hover:border-primary/40">
+          <div className="mb-2 flex items-start justify-between">
+            <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
               Targets Monitored
             </span>
-            <span className="material-symbols-outlined text-primary text-xl">folder_open</span>
+            <FolderOpen className="size-5 text-primary" aria-hidden="true" />
           </div>
-          <div className="text-3xl font-bold text-on-surface font-[Inter] mb-1">
+          <div className="mb-1 font-sans text-3xl font-bold text-foreground">
             {totalProjects}
           </div>
-          <div className="text-[11px] text-on-surface-variant font-[JetBrains_Mono] flex items-center gap-2">
+          <div className="flex items-center gap-2 font-mono text-[11px] text-muted-foreground">
             <span>{localProjects} local</span>
             <span>·</span>
             <span>{githubProjects} GitHub</span>
@@ -269,76 +265,76 @@ export default function OverviewDashboardPage() {
         </div>
 
         {/* Completed Scans */}
-        <div className="bg-surface-container-low border border-outline-variant/60 rounded-xl p-4 tech-shadow relative overflow-hidden group hover:border-secondary/40 transition-colors">
-          <div className="flex justify-between items-start mb-2">
-            <span className="text-[11px] font-bold text-on-surface-variant font-[JetBrains_Mono] uppercase tracking-wider">
+        <div className="group relative overflow-hidden rounded-xl border border-border bg-surface p-4 tech-shadow transition-colors hover:border-secondary/40">
+          <div className="mb-2 flex items-start justify-between">
+            <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
               Scans Conducted
             </span>
-            <span className="material-symbols-outlined text-secondary text-xl">radar</span>
+            <Radar className="size-5 text-secondary" aria-hidden="true" />
           </div>
-          <div className="text-3xl font-bold text-on-surface font-[Inter] mb-1">
+          <div className="mb-1 font-sans text-3xl font-bold text-foreground">
             {totalScans}
           </div>
-          <div className="text-[11px] text-on-surface-variant font-[JetBrains_Mono]">
+          <div className="font-mono text-[11px] text-muted-foreground">
             {scoredProjects.length} active target{scoredProjects.length === 1 ? "" : "s"} evaluated
           </div>
         </div>
 
         {/* Total Findings */}
-        <div className="bg-surface-container-low border border-outline-variant/60 rounded-xl p-4 tech-shadow relative overflow-hidden group hover:border-error/40 transition-colors">
-          <div className="flex justify-between items-start mb-2">
-            <span className="text-[11px] font-bold text-on-surface-variant font-[JetBrains_Mono] uppercase tracking-wider">
+        <div className="group relative overflow-hidden rounded-xl border border-border bg-surface p-4 tech-shadow transition-colors hover:border-critical/40">
+          <div className="mb-2 flex items-start justify-between">
+            <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
               Active Findings
             </span>
-            <span className="material-symbols-outlined text-error text-xl">security</span>
+            <ShieldAlert className="size-5 text-critical" aria-hidden="true" />
           </div>
-          <div className="text-3xl font-bold text-on-surface font-[Inter] mb-1">
+          <div className="mb-1 font-sans text-3xl font-bold text-foreground">
             {totalFindings}
           </div>
-          <div className="text-[11px] text-on-surface-variant font-[JetBrains_Mono]">
+          <div className="font-mono text-[11px] text-muted-foreground">
             Across all scanned repositories
           </div>
         </div>
 
         {/* Engine Status */}
-        <div className="bg-surface-container-low border border-outline-variant/60 rounded-xl p-4 tech-shadow relative overflow-hidden group hover:border-secondary/40 transition-colors">
-          <div className="flex justify-between items-start mb-2">
-            <span className="text-[11px] font-bold text-on-surface-variant font-[JetBrains_Mono] uppercase tracking-wider">
+        <div className="group relative overflow-hidden rounded-xl border border-border bg-surface p-4 tech-shadow transition-colors hover:border-secondary/40">
+          <div className="mb-2 flex items-start justify-between">
+            <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
               Security Engine
             </span>
-            <div className="flex items-center gap-1">
-              <span className="size-2 rounded-full bg-secondary animate-pulse" />
-              <span className="text-[10px] text-secondary font-[JetBrains_Mono] font-bold">READY</span>
+            <div className="flex items-center gap-1.5">
+              <span className="size-2 rounded-full bg-success animate-pulse" />
+              <span className="font-mono text-[10px] font-bold text-success">READY</span>
             </div>
           </div>
-          <div className="text-2xl font-bold text-secondary font-[Inter] mb-1">
+          <div className="mb-1 font-sans text-2xl font-bold text-secondary">
             Local-First
           </div>
-          <div className="text-[11px] text-on-surface-variant font-[JetBrains_Mono] truncate">
+          <div className="truncate font-mono text-[11px] text-muted-foreground">
             Semgrep · Gitleaks · OSV
           </div>
         </div>
       </div>
 
       {/* Posture Gauge & Severity Distribution */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         {/* Security Health Score Gauge (4 cols) */}
-        <div className="lg:col-span-4 bg-surface-container-low border border-outline-variant/60 rounded-xl p-6 tech-shadow flex flex-col items-center justify-center relative overflow-hidden">
-          <div className="w-full flex justify-between items-center mb-2">
-            <h3 className="text-base font-semibold text-on-surface font-[Inter]">
+        <div className="relative flex flex-col items-center justify-center overflow-hidden rounded-xl border border-border bg-surface p-6 tech-shadow lg:col-span-4">
+          <div className="mb-2 flex w-full items-center justify-between">
+            <h3 className="font-sans text-base font-semibold text-foreground">
               Portfolio Security Score
             </h3>
-            <span className="text-[10px] font-bold font-[JetBrains_Mono] uppercase text-outline">
+            <span className="font-mono text-[10px] font-bold uppercase text-muted-foreground">
               0-100 Gauge
             </span>
           </div>
 
-          <div className="relative mt-4 mb-3">
-            <svg viewBox="0 0 100 50" className="w-52 h-26 overflow-visible">
+          <div className="relative mb-3 mt-4">
+            <svg viewBox="0 0 100 50" className="h-26 w-52 overflow-visible">
               <path
                 d="M 10 50 A 40 40 0 0 1 90 50"
                 fill="none"
-                stroke="var(--color-surface-container-highest)"
+                stroke="var(--color-surface-2)"
                 strokeWidth="10"
                 strokeLinecap="round"
               />
@@ -347,12 +343,12 @@ export default function OverviewDashboardPage() {
                 fill="none"
                 stroke={
                   averageScore === null
-                    ? "var(--color-outline)"
+                    ? "var(--color-border)"
                     : averageScore >= 85
-                      ? "var(--color-secondary)"
+                      ? "var(--color-success)"
                       : averageScore >= 70
-                        ? "var(--color-tertiary)"
-                        : "var(--color-error)"
+                        ? "var(--color-high)"
+                        : "var(--color-critical)"
                 }
                 strokeWidth="10"
                 strokeLinecap="round"
@@ -361,11 +357,11 @@ export default function OverviewDashboardPage() {
                 className="transition-all duration-1000 ease-out"
               />
             </svg>
-            <div className="absolute bottom-0 left-0 right-0 text-center flex flex-col items-center justify-end h-full pb-1">
-              <span className="text-4xl font-extrabold font-[Inter] text-on-surface">
+            <div className="absolute bottom-0 left-0 right-0 flex h-full flex-col items-center justify-end pb-1 text-center">
+              <span className="font-sans text-4xl font-extrabold text-foreground">
                 {averageScore !== null ? averageScore : "—"}
               </span>
-              <span className="text-[10px] font-bold text-on-surface-variant font-[JetBrains_Mono] tracking-widest mt-0.5">
+              <span className="mt-0.5 font-mono text-[10px] font-bold tracking-widest text-muted-foreground">
                 /100
               </span>
             </div>
@@ -373,19 +369,19 @@ export default function OverviewDashboardPage() {
 
           <div className="mt-2 text-center">
             {averageScore !== null ? (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-surface-container border border-outline-variant font-[Inter]">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-2 px-3 py-1 font-sans text-xs font-semibold">
                 <span
                   className={cn(
                     "size-2 rounded-full",
-                    averageScore >= 85 ? "bg-secondary" : averageScore >= 70 ? "bg-tertiary" : "bg-error"
+                    averageScore >= 85 ? "bg-success" : averageScore >= 70 ? "bg-high" : "bg-critical"
                   )}
                 />
-                <span className="text-on-surface">
+                <span className="text-foreground">
                   {averageScore >= 85 ? "LOW RISK POSTURE" : averageScore >= 70 ? "MODERATE RISK" : "HIGH EXPOSURE"}
                 </span>
               </span>
             ) : (
-              <p className="text-xs text-on-surface-variant font-[Inter]">
+              <p className="font-sans text-xs text-muted-foreground">
                 Awaiting initial project scan to calculate baseline posture.
               </p>
             )}
@@ -393,8 +389,8 @@ export default function OverviewDashboardPage() {
         </div>
 
         {/* Severity Bento Cards (8 cols) */}
-        <div className="lg:col-span-8 flex flex-col justify-between gap-3">
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div className="flex flex-col justify-between gap-3 lg:col-span-8">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <FindingStatBox
               severity="critical"
               count={severityCounts.critical}
@@ -422,35 +418,35 @@ export default function OverviewDashboardPage() {
           </div>
 
           {/* Quick Nav Shortcut Ribbon */}
-          <div className="bg-surface-container-low border border-outline-variant/60 rounded-xl p-4 tech-shadow flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              <span className="material-symbols-outlined text-primary text-xl">hub</span>
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface p-4 tech-shadow">
+            <div className="flex items-center gap-2.5">
+              <Network className="size-5 shrink-0 text-primary" aria-hidden="true" />
               <div>
-                <h4 className="text-xs font-bold text-on-surface font-[Inter]">Explore Subsystems</h4>
-                <p className="text-[11px] text-on-surface-variant font-[Inter]">Deep dive into specialized analysis lenses</p>
+                <h4 className="font-sans text-xs font-bold text-foreground">Explore Subsystems</h4>
+                <p className="font-sans text-[11px] text-muted-foreground">Deep dive into specialized analysis lenses</p>
               </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
               <Link
                 href="/dependencies"
-                className="px-3 py-1.5 rounded-lg bg-surface border border-outline-variant/60 text-xs font-[JetBrains_Mono] text-on-surface hover:border-primary/50 transition-colors flex items-center gap-1.5"
+                className="flex items-center gap-1.5 rounded-lg border border-border bg-surface-2 px-3 py-1.5 font-mono text-xs text-foreground transition-colors hover:border-primary/50 hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <span className="material-symbols-outlined text-sm text-secondary">inventory_2</span>
+                <Package className="size-3.5 text-secondary" aria-hidden="true" />
                 Dependencies
               </Link>
               <Link
                 href="/secrets"
-                className="px-3 py-1.5 rounded-lg bg-surface border border-outline-variant/60 text-xs font-[JetBrains_Mono] text-on-surface hover:border-primary/50 transition-colors flex items-center gap-1.5"
+                className="flex items-center gap-1.5 rounded-lg border border-border bg-surface-2 px-3 py-1.5 font-mono text-xs text-foreground transition-colors hover:border-primary/50 hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <span className="material-symbols-outlined text-sm text-tertiary">lock</span>
+                <Lock className="size-3.5 text-high" aria-hidden="true" />
                 Secrets
               </Link>
               <Link
                 href="/ai-analysis"
-                className="px-3 py-1.5 rounded-lg bg-surface border border-outline-variant/60 text-xs font-[JetBrains_Mono] text-on-surface hover:border-primary/50 transition-colors flex items-center gap-1.5"
+                className="flex items-center gap-1.5 rounded-lg border border-border bg-surface-2 px-3 py-1.5 font-mono text-xs text-foreground transition-colors hover:border-primary/50 hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <span className="material-symbols-outlined text-sm text-primary">psychology</span>
+                <Brain className="size-3.5 text-primary" aria-hidden="true" />
                 AI Triage
               </Link>
             </div>
@@ -459,107 +455,114 @@ export default function OverviewDashboardPage() {
       </div>
 
       {/* Bottom Section: Projects Portfolio & Recent Findings Feed */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         {/* Workspace Projects Portfolio (7 cols) */}
-        <div className="lg:col-span-7 bg-surface-container-low border border-outline-variant/60 rounded-xl tech-shadow overflow-hidden flex flex-col">
-          <div className="p-4 border-b border-outline-variant/60 flex justify-between items-center bg-surface-container-highest/20">
+        <div className="flex flex-col overflow-hidden rounded-xl border border-border bg-surface tech-shadow lg:col-span-7">
+          <div className="flex items-center justify-between border-b border-border bg-surface-2/60 p-4">
             <div className="flex items-center gap-2">
-              <span className="material-symbols-outlined text-primary text-xl">folder</span>
-              <h3 className="text-base font-semibold text-on-surface font-[Inter]">
+              <Folder className="size-5 text-primary" aria-hidden="true" />
+              <h3 className="font-sans text-base font-semibold text-foreground">
                 Workspace Project Inventory ({projects.length})
               </h3>
             </div>
             <Link
               href="/projects"
-              className="text-xs text-primary hover:underline font-[JetBrains_Mono] flex items-center gap-1"
+              className="flex items-center gap-1 font-mono text-xs text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              Manage Projects <span className="material-symbols-outlined text-sm">arrow_forward</span>
+              Manage Projects <ArrowRight className="size-3.5" aria-hidden="true" />
             </Link>
           </div>
 
-          <div className="overflow-x-auto flex-1">
-            <table className="w-full text-left border-collapse">
+          <div className="flex-1 overflow-x-auto">
+            <table className="w-full border-collapse text-left">
               <thead>
-                <tr className="bg-surface-container/40 border-b border-outline-variant/40">
-                  <th className="py-2.5 px-4 text-[10px] font-bold text-on-surface-variant font-[JetBrains_Mono] uppercase tracking-wider">
+                <tr className="border-b border-border bg-surface-2/40">
+                  <th className="px-4 py-2.5 font-mono text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
                     Project Target
                   </th>
-                  <th className="py-2.5 px-3 text-[10px] font-bold text-on-surface-variant font-[JetBrains_Mono] uppercase tracking-wider">
+                  <th className="px-3 py-2.5 font-mono text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
                     Score
                   </th>
-                  <th className="py-2.5 px-3 text-[10px] font-bold text-on-surface-variant font-[JetBrains_Mono] uppercase tracking-wider">
+                  <th className="px-3 py-2.5 font-mono text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
                     Issues
                   </th>
-                  <th className="py-2.5 px-4 text-[10px] font-bold text-on-surface-variant font-[JetBrains_Mono] uppercase tracking-wider text-right">
+                  <th className="px-4 py-2.5 text-right font-mono text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
                     Action
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-outline-variant/30 text-xs font-[JetBrains_Mono]">
+              <tbody className="divide-y divide-border/60 font-mono text-xs">
                 {projects.map((project) => {
                   const score = project.last_scan_score !== null ? Math.round(project.last_scan_score) : null;
                   const isScanning = scanningProjectId === project.id;
+                  const SourceIcon = project.source_type === "local" ? FolderOpen : Code2;
 
                   return (
                     <tr
                       key={project.id}
-                      className="hover:bg-surface-container/40 transition-colors group"
+                      className="group transition-colors hover:bg-elevated/50"
                     >
-                      <td className="py-3 px-4 min-w-[180px]">
+                      <td className="min-w-[180px] px-4 py-3">
                         <div className="flex items-center gap-2.5">
-                          <span className="material-symbols-outlined text-on-surface-variant text-base group-hover:text-primary transition-colors">
-                            {project.source_type === "local" ? "folder_open" : "code"}
-                          </span>
+                          <SourceIcon
+                            className="size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-primary"
+                            aria-hidden="true"
+                          />
                           <div className="min-w-0">
-                            <button
-                              onClick={() => router.push(`/projects?project=${project.id}`)}
-                              className="font-semibold text-on-surface hover:text-primary text-left truncate block max-w-[200px]"
+                            <Link
+                              href={`/projects?project=${project.id}`}
+                              className="block max-w-[200px] truncate text-left font-semibold text-foreground hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                             >
                               {project.name}
-                            </button>
-                            <span className="text-[10px] text-on-surface-variant/70 truncate block max-w-[220px]">
+                            </Link>
+                            <span className="block max-w-[220px] truncate text-[10px] text-muted-foreground">
                               {project.local_path ?? project.repo_url}
                             </span>
                           </div>
                         </div>
                       </td>
 
-                      <td className="py-3 px-3">
+                      <td className="px-3 py-3">
                         {score !== null ? (
                           <span
                             className={cn(
                               "font-bold",
-                              score >= 85 ? "text-secondary" : score >= 70 ? "text-tertiary" : "text-error"
+                              score >= 85 ? "text-success" : score >= 70 ? "text-high" : "text-critical"
                             )}
                           >
                             {score}/100
                           </span>
                         ) : (
-                          <span className="text-on-surface-variant">—</span>
+                          <span className="text-muted-foreground">—</span>
                         )}
                       </td>
 
-                      <td className="py-3 px-3">
+                      <td className="px-3 py-3">
                         {project.last_scan_findings_count !== null ? (
-                          <span className="px-2 py-0.5 rounded bg-surface border border-outline-variant/60 text-[11px] font-bold text-on-surface">
+                          <span className="rounded border border-border bg-surface-2 px-2 py-0.5 text-[11px] font-bold text-foreground">
                             {project.last_scan_findings_count}
                           </span>
                         ) : (
-                          <span className="text-on-surface-variant">—</span>
+                          <span className="text-muted-foreground">—</span>
                         )}
                       </td>
 
-                      <td className="py-3 px-4 text-right">
-                        <button
+                      <td className="px-4 py-3 text-right">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
                           onClick={() => handleQuickScan(project)}
                           disabled={isScanning}
-                          className="px-2.5 py-1 rounded bg-surface border border-outline-variant/70 hover:border-primary text-primary hover:bg-primary/10 text-[11px] font-semibold transition-all inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                          className="h-7 gap-1 px-2.5 text-[11px] font-semibold text-primary hover:border-primary hover:bg-primary/10"
                         >
-                          <span className="material-symbols-outlined text-sm">
-                            {isScanning ? "sync" : "play_arrow"}
-                          </span>
+                          {isScanning ? (
+                            <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+                          ) : (
+                            <Play className="size-3.5" aria-hidden="true" />
+                          )}
                           {isScanning ? "Starting…" : "Scan"}
-                        </button>
+                        </Button>
                       </td>
                     </tr>
                   );
@@ -570,61 +573,54 @@ export default function OverviewDashboardPage() {
         </div>
 
         {/* Recent Security Findings Feed (5 cols) */}
-        <div className="lg:col-span-5 bg-surface-container-low border border-outline-variant/60 rounded-xl tech-shadow overflow-hidden flex flex-col">
-          <div className="p-4 border-b border-outline-variant/60 flex justify-between items-center bg-surface-container-highest/20">
+        <div className="flex flex-col overflow-hidden rounded-xl border border-border bg-surface tech-shadow lg:col-span-5">
+          <div className="flex items-center justify-between border-b border-border bg-surface-2/60 p-4">
             <div className="flex items-center gap-2">
-              <span className="material-symbols-outlined text-error text-xl">bug_report</span>
-              <h3 className="text-base font-semibold text-on-surface font-[Inter]">
+              <Bug className="size-5 text-critical" aria-hidden="true" />
+              <h3 className="font-sans text-base font-semibold text-foreground">
                 Recent Threat Intelligence
               </h3>
             </div>
             {latestScan && (
               <Link
                 href={`/scan?scan=${latestScan.id}`}
-                className="text-xs text-primary hover:underline font-[JetBrains_Mono] flex items-center gap-1"
+                className="flex items-center gap-1 font-mono text-xs text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                Scan Results <span className="material-symbols-outlined text-sm">arrow_forward</span>
+                Scan Results <ArrowRight className="size-3.5" aria-hidden="true" />
               </Link>
             )}
           </div>
 
-          <div className="p-3 space-y-2.5 flex-1 overflow-y-auto max-h-[380px]">
+          <div className="max-h-[380px] flex-1 space-y-2.5 overflow-y-auto p-3">
             {findings && findings.items.length > 0 ? (
               findings.items.slice(0, 5).map((finding) => (
-                <div
+                <Link
                   key={finding.id}
-                  onClick={() => router.push(`/finding?scan=${latestScan?.id}&id=${finding.id}`)}
+                  href={`/finding?scan=${latestScan?.id}&id=${finding.id}`}
                   className={cn(
-                    "p-3 rounded-lg bg-surface border border-outline-variant/40 hover:border-primary/50 transition-all cursor-pointer group shadow-sm",
-                    SEVERITY_BORDER[finding.severity]
+                    "group block rounded-lg border border-border bg-surface-2/60 p-3 shadow-sm transition-all hover:border-primary/50 hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    SEVERITY_BORDER_CLASSES[finding.severity]
                   )}
                 >
-                  <div className="flex justify-between items-start gap-2 mb-1">
-                    <span className="text-xs font-semibold text-on-surface truncate group-hover:text-primary transition-colors font-[JetBrains_Mono]">
+                  <div className="mb-1 flex items-start justify-between gap-2">
+                    <span className="truncate font-mono text-xs font-semibold text-foreground transition-colors group-hover:text-primary">
                       {finding.title}
                     </span>
-                    <span
-                      className={cn(
-                        "px-1.5 py-0.5 rounded text-[9px] font-bold font-[JetBrains_Mono] uppercase shrink-0",
-                        SEVERITY_BADGE_CLASSES[finding.severity]
-                      )}
-                    >
-                      {SEVERITY_LABELS[finding.severity]}
-                    </span>
+                    <SeverityBadge severity={finding.severity} size="sm" uppercase className="shrink-0" />
                   </div>
-                  <p className="text-[11px] text-on-surface-variant line-clamp-1 font-[Inter]">
+                  <p className="line-clamp-1 font-sans text-[11px] text-muted-foreground">
                     {finding.description}
                   </p>
-                  <div className="flex items-center gap-2 mt-2 text-[10px] text-outline font-[JetBrains_Mono]">
+                  <div className="mt-2 flex items-center gap-1 font-mono text-[10px] text-muted-foreground">
                     <span className="truncate">{finding.file}</span>
                     {finding.line_start != null && <span>:{finding.line_start}</span>}
                   </div>
-                </div>
+                </Link>
               ))
             ) : (
-              <div className="py-12 text-center flex flex-col items-center justify-center text-on-surface-variant gap-2">
-                <span className="material-symbols-outlined text-4xl text-outline-variant">verified_user</span>
-                <p className="text-xs font-[Inter]">
+              <div className="flex flex-col items-center justify-center gap-2 py-12 text-center text-muted-foreground">
+                <ShieldCheck className="size-10 text-muted-foreground/60" aria-hidden="true" />
+                <p className="font-sans text-xs">
                   {latestScan
                     ? "No vulnerabilities identified in the latest scan."
                     : "No scan results available yet. Run your first scan to populate findings."}
@@ -649,25 +645,24 @@ function FindingStatBox({
   label: string;
   desc: string;
 }) {
+  const Icon = SEVERITY_ICONS[severity];
   return (
     <div
       className={cn(
-        "bg-surface-container-low border border-outline-variant/50 rounded-xl p-3.5 tech-shadow relative overflow-hidden group hover:border-outline-variant transition-colors",
-        SEVERITY_BORDER[severity]
+        "relative overflow-hidden rounded-xl border border-border bg-surface p-3.5 tech-shadow transition-colors hover:border-outline",
+        SEVERITY_BORDER_CLASSES[severity]
       )}
     >
-      <div className="flex justify-between items-center mb-1">
-        <span className={cn("text-[10px] font-bold font-[JetBrains_Mono] tracking-wider", SEVERITY_TEXT_CLASSES[severity])}>
+      <div className="mb-1 flex items-center justify-between">
+        <span className={cn("font-mono text-[10px] font-bold tracking-wider", SEVERITY_TEXT_CLASSES[severity])}>
           {label}
         </span>
-        <span className={cn("material-symbols-outlined text-base", SEVERITY_TEXT_CLASSES[severity])}>
-          {SEVERITY_ICON[severity]}
-        </span>
+        <Icon className={cn("size-4", SEVERITY_TEXT_CLASSES[severity])} aria-hidden="true" />
       </div>
-      <div className="text-2xl font-bold text-on-surface font-[Inter] mb-0.5">
+      <div className="mb-0.5 font-sans text-2xl font-bold text-foreground">
         {count}
       </div>
-      <div className="text-[10px] text-on-surface-variant font-[JetBrains_Mono] truncate">
+      <div className="truncate font-mono text-[10px] text-muted-foreground">
         {desc}
       </div>
     </div>

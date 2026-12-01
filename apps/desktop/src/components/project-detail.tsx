@@ -5,9 +5,34 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import {
+  AlertTriangle,
+  ArrowLeft,
+  CheckCircle2,
+  Code2,
+  ExternalLink,
+  FolderOpen,
+  Info,
+  Loader2,
+  Play,
+  Radar,
+  Trash2,
+  TrendingUp,
+} from "lucide-react";
 import { toast } from "sonner";
 import type { Project, RiskAssessment, Scan, Severity } from "@codesentinel/shared";
 
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { SeverityBadge } from "@/components/ui/severity-badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api, ApiError } from "@/lib/api";
 import {
@@ -25,6 +50,8 @@ export function ProjectDetail({ projectId }: { projectId: number }) {
   const [scans, setScans] = useState<Scan[]>([]);
   const [assessment, setAssessment] = useState<RiskAssessment | null>(null);
   const [starting, setStarting] = useState(false);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const router = useRouter();
 
   const load = useCallback(async () => {
@@ -62,12 +89,16 @@ export function ProjectDetail({ projectId }: { projectId: number }) {
   }
 
   async function removeProject() {
-    if (!window.confirm("Delete this project and all its scans?")) return;
+    setDeleting(true);
     try {
       await api.deleteProject(projectId);
+      toast.success("Project deleted");
+      setConfirmDeleteOpen(false);
       router.push("/projects");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not delete project");
+    } finally {
+      setDeleting(false);
     }
   }
 
@@ -83,62 +114,105 @@ export function ProjectDetail({ projectId }: { projectId: number }) {
     high: 0,
     critical: 0,
   };
+  const SourceIcon = project.source_type === "github" ? Code2 : FolderOpen;
 
   return (
     <div className="mx-auto max-w-[1440px] space-y-6">
-      <div className="flex items-center gap-2">
+      <div className="flex items-center justify-between gap-2">
         <Link
           href="/projects"
-          className="inline-flex items-center gap-1 text-sm text-on-surface-variant hover:text-primary"
+          className="inline-flex items-center gap-1.5 rounded font-sans text-sm text-muted-foreground transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <span className="material-symbols-outlined text-sm">arrow_back</span>
-          Projects
+          <ArrowLeft className="size-4" aria-hidden="true" />
+          Back to Projects
         </Link>
-        <span className="text-on-surface-variant">/</span>
-        <button
-          onClick={removeProject}
-          className="inline-flex items-center gap-1 text-sm text-on-surface-variant hover:text-error"
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={() => setConfirmDeleteOpen(true)}
+          className="text-muted-foreground hover:bg-critical/10 hover:text-critical"
         >
-          <span className="material-symbols-outlined text-sm">delete</span>
-          Delete
-        </button>
+          <Trash2 className="size-4" aria-hidden="true" />
+          Delete Project
+        </Button>
       </div>
+
+      {/* Delete confirmation dialog */}
+      <Dialog open={confirmDeleteOpen} onOpenChange={setConfirmDeleteOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-foreground">
+              <AlertTriangle className="size-5 text-critical" aria-hidden="true" />
+              Delete Project
+            </DialogTitle>
+            <DialogDescription>
+              Permanently delete <span className="font-semibold text-foreground">{project.name}</span> and all associated scans and findings? This action cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 pt-4">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setConfirmDeleteOpen(false)}
+              disabled={deleting}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={removeProject}
+              disabled={deleting}
+            >
+              {deleting ? (
+                <>
+                  <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                  Deleting…
+                </>
+              ) : (
+                <>
+                  <Trash2 className="size-4" aria-hidden="true" />
+                  Delete Permanently
+                </>
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Project header bento */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div className="relative flex flex-col justify-between overflow-hidden rounded-xl border border-outline-variant bg-card p-6 lg:col-span-8">
+        <div className="relative flex flex-col justify-between overflow-hidden rounded-xl border border-border bg-surface p-6 lg:col-span-8">
           <div
             className="pointer-events-none absolute inset-0 opacity-[0.03]"
             style={{ backgroundImage: "radial-gradient(var(--color-primary) 1px, transparent 1px)", backgroundSize: "24px 24px" }}
           />
           <div className="relative z-10 mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
-            <div>
-              <div className="mb-1 flex items-center gap-1">
-                <span className="material-symbols-outlined h-[18px] w-[18px] text-outline">lock_open</span>
-                <span className="font-code text-[11px] font-bold tracking-wider text-outline uppercase">
+            <div className="min-w-0">
+              <div className="mb-1 flex items-center gap-1.5">
+                <SourceIcon className="size-4 text-muted-foreground" aria-hidden="true" />
+                <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                   {project.source_type === "github" ? "GitHub Repository" : "Local Project"}
                 </span>
               </div>
-              <h2 className="flex items-center gap-2 text-3xl font-bold text-on-surface">
+              <h2 className="font-sans text-3xl font-bold tracking-tight text-foreground">
                 {project.name}
               </h2>
-              <p className="mt-1 max-w-2xl font-code text-sm text-on-surface-variant">
+              <p className="mt-1 max-w-2xl break-all font-mono text-sm text-muted-foreground">
                 {project.description ?? (project.local_path ?? project.repo_url)}
               </p>
             </div>
             {project.repo_url && (
-              <a
-                href={project.repo_url}
-                target="_blank"
-                rel="noreferrer"
-                className="shrink-0 rounded border border-outline-variant bg-surface-container px-3 py-1.5 font-code text-[11px] font-bold text-on-surface transition-colors hover:bg-surface-container-high"
-              >
-                <span className="material-symbols-outlined text-sm mr-1">open_in_new</span>
-                GitHub
-              </a>
+              <Button asChild variant="outline" size="sm" className="shrink-0 font-mono text-[11px]">
+                <a href={project.repo_url} target="_blank" rel="noreferrer">
+                  <ExternalLink className="size-3.5" aria-hidden="true" />
+                  GitHub
+                </a>
+              </Button>
             )}
           </div>
-          <div className="relative z-10 grid grid-cols-2 gap-4 border-t border-outline-variant pt-4 md:grid-cols-4">
+          <div className="relative z-10 grid grid-cols-2 gap-4 border-t border-border pt-4 md:grid-cols-4">
             <StatBlock label="Source" value={project.source_type} mono />
             <StatBlock label="Scans" value={String(project.scan_count)} />
             <StatBlock label="Findings" value={String(scans[0]?.findings_count ?? 0)} />
@@ -155,23 +229,33 @@ export function ProjectDetail({ projectId }: { projectId: number }) {
         </div>
 
         {/* Run scan CTA */}
-        <div className="relative flex flex-col items-center justify-center overflow-hidden rounded-xl border border-primary/30 bg-card p-6 text-center lg:col-span-4">
-          <div className="absolute inset-0 bg-primary/5 opacity-0 transition-opacity duration-500 group-hover:opacity-100" />
+        <div className="group relative flex flex-col items-center justify-center overflow-hidden rounded-xl border border-primary/30 bg-surface p-6 text-center lg:col-span-4">
+          <div className="pointer-events-none absolute inset-0 bg-primary/5 opacity-0 transition-opacity duration-500 group-hover:opacity-100" />
           <div className="mb-4 flex size-16 items-center justify-center rounded-full border border-primary/30 bg-primary/10">
-            <span className="material-symbols-outlined h-8 w-8 text-primary transition-transform group-hover:scale-110" style={{ fontVariationSettings: "'FILL' 1" }}>radar</span>
+            <Radar className="size-8 text-primary transition-transform group-hover:scale-110" aria-hidden="true" />
           </div>
-          <h3 className="mb-1 text-lg font-semibold text-on-surface">Security Audit</h3>
-          <p className="mb-6 font-code text-sm text-on-surface-variant">
+          <h3 className="mb-1 font-sans text-lg font-semibold text-foreground">Security Audit</h3>
+          <p className="mb-6 font-mono text-xs text-muted-foreground">
             Initiate a comprehensive static analysis and dependency check.
           </p>
-          <button
+          <Button
+            type="button"
             onClick={startScan}
             disabled={starting}
-            className="flex w-full max-w-[200px] items-center justify-center gap-2 rounded bg-primary px-4 py-2.5 font-code text-[11px] font-bold text-on-primary transition-all hover:bg-primary-container disabled:opacity-50 cyber-glow"
+            className="w-full max-w-[220px] font-mono text-xs font-bold cyber-glow"
           >
-            <span className="material-symbols-outlined h-4 w-4">play_arrow</span>
-            {starting ? "Starting…" : "Run Security Scan"}
-          </button>
+            {starting ? (
+              <>
+                <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                Starting…
+              </>
+            ) : (
+              <>
+                <Play className="size-4" aria-hidden="true" />
+                Run Security Scan
+              </>
+            )}
+          </Button>
         </div>
       </div>
 
@@ -179,30 +263,34 @@ export function ProjectDetail({ projectId }: { projectId: number }) {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <div className="flex flex-col gap-6 lg:col-span-6">
           {/* Health score */}
-          <div className="rounded-xl border border-outline-variant bg-card p-4">
+          <div className="rounded-xl border border-border bg-surface p-5">
             <div className="mb-4 flex items-center justify-between">
-              <h3 className="font-code text-[11px] font-bold tracking-wider text-outline uppercase">
+              <h3 className="font-mono text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                 Project Health Score
               </h3>
-              <span className="material-symbols-outlined h-4 w-4 text-outline-variant">info</span>
+              <Info className="size-4 text-muted-foreground" aria-hidden="true" />
             </div>
-            <div className="flex items-end gap-4">
-              <div className="text-[64px] leading-none font-bold tracking-tighter text-secondary">
+            <div className="flex flex-wrap items-end gap-4">
+              <div className="font-sans text-6xl font-bold leading-none tracking-tighter text-secondary">
                 {healthScore ?? "—"}
-                <span className="text-2xl text-outline-variant">/100</span>
+                <span className="text-2xl text-muted-foreground/60">/100</span>
               </div>
               <div className="mb-2">
-                <span className="inline-flex items-center gap-1 rounded border border-secondary bg-secondary/15 px-1 py-0.5 font-code text-xs text-secondary">
-                  <span className="material-symbols-outlined h-3.5 w-3.5">trending_up</span>
-                  {assessment ? SEVERITY_LABELS[assessment.overall_level as Severity] : "no data"}
-                </span>
+                {assessment ? (
+                  <SeverityBadge severity={assessment.overall_level as Severity} />
+                ) : (
+                  <Badge variant="outline" className="gap-1 font-mono text-xs text-muted-foreground">
+                    <TrendingUp className="size-3.5" aria-hidden="true" />
+                    No scan data
+                  </Badge>
+                )}
               </div>
             </div>
           </div>
 
           {/* Vulnerability breakdown */}
-          <div className="flex-1 rounded-xl border border-outline-variant bg-card p-4">
-            <h3 className="mb-4 font-code text-[11px] font-bold tracking-wider text-outline uppercase">
+          <div className="flex-1 rounded-xl border border-border bg-surface p-5">
+            <h3 className="mb-4 font-mono text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
               Vulnerability Breakdown
             </h3>
             <div className="space-y-2">
@@ -210,19 +298,19 @@ export function ProjectDetail({ projectId }: { projectId: number }) {
                 const count = severityCounts[sev] ?? 0;
                 const max = Math.max(...Object.values(severityCounts), 1);
                 return (
-                  <div key={sev} className="flex items-center justify-between rounded p-1.5 transition-colors hover:bg-surface-container">
+                  <div key={sev} className="flex items-center justify-between rounded p-1.5 transition-colors hover:bg-surface-2">
                     <div className="flex items-center gap-2">
                       <span className={cn("size-3 rounded-sm", SEVERITY_BAR_CLASSES[sev])} />
-                      <span className="font-code text-sm text-on-surface">{SEVERITY_LABELS[sev]}</span>
+                      <span className="font-mono text-sm text-foreground">{SEVERITY_LABELS[sev]}</span>
                     </div>
                     <div className="flex items-center gap-3">
-                      <div className="h-1 w-32 overflow-hidden rounded-full bg-surface-container-high">
+                      <div className="h-1.5 w-32 overflow-hidden rounded-full bg-surface-2">
                         <div
                           className={cn("h-full rounded-full transition-all", SEVERITY_BAR_CLASSES[sev])}
                           style={{ width: `${(count / max) * 100}%` }}
                         />
                       </div>
-                      <span className="w-6 text-right font-code text-sm text-on-surface">{count}</span>
+                      <span className="w-8 text-right font-mono text-sm text-foreground">{count}</span>
                     </div>
                   </div>
                 );
@@ -232,16 +320,18 @@ export function ProjectDetail({ projectId }: { projectId: number }) {
         </div>
 
         {/* Scan history */}
-        <div className="flex h-full flex-col rounded-xl border border-outline-variant bg-card lg:col-span-6">
-          <div className="flex items-center justify-between border-b border-outline-variant p-4">
-            <h3 className="font-code text-[11px] font-bold tracking-wider text-outline uppercase">
+        <div className="flex h-full flex-col rounded-xl border border-border bg-surface lg:col-span-6">
+          <div className="flex items-center justify-between border-b border-border p-4">
+            <h3 className="font-mono text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
               Recent Scan History
             </h3>
-            <span className="material-symbols-outlined h-5 w-5 text-primary transition-colors hover:text-primary-fixed">filter_list</span>
+            <Badge variant="outline" className="font-mono text-[10px]">
+              {scans.length} {scans.length === 1 ? "scan" : "scans"}
+            </Badge>
           </div>
-          <div className="min-h-[300px] flex-1 space-y-1.5 overflow-y-auto p-2.5">
+          <div className="min-h-[300px] flex-1 space-y-2 overflow-y-auto p-3">
             {scans.length === 0 && (
-              <div className="py-10 text-center text-sm text-on-surface-variant">
+              <div className="py-10 text-center font-sans text-sm text-muted-foreground">
                 No scans yet. Run your first security scan to begin.
               </div>
             )}
@@ -249,50 +339,51 @@ export function ProjectDetail({ projectId }: { projectId: number }) {
               <Link
                 key={scan.id}
                 href={`/scan?scan=${scan.id}`}
-                className="group flex cursor-pointer items-center justify-between rounded border border-outline-variant bg-surface-container-low p-2.5 transition-colors hover:border-primary/50"
+                className="group flex cursor-pointer items-center justify-between rounded-lg border border-border bg-surface-2/60 p-3 transition-colors hover:border-primary/50 hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <div className="flex items-center gap-3">
                   <div
                     className={cn(
-                      "flex size-10 items-center justify-center rounded border",
-                      scan.status === "completed" && "border-secondary/30 bg-secondary/10 text-secondary",
-                      scan.status === "running" && "border-primary/30 bg-primary/10 text-primary",
-                      (scan.status === "failed" || scan.status === "canceled") && "border-error/30 bg-error/10 text-error",
-                      scan.status === "pending" && "border-outline-variant bg-surface-container text-on-surface-variant"
+                      "flex size-10 items-center justify-center rounded-lg border",
+                      scan.status === "completed" && "border-success/30 bg-success/10 text-success",
+                      scan.status === "running" && "border-secondary/30 bg-secondary/10 text-secondary",
+                      (scan.status === "failed" || scan.status === "canceled") &&
+                        "border-critical/30 bg-critical/10 text-critical",
+                      scan.status === "pending" && "border-border bg-surface text-muted-foreground"
                     )}
                   >
                     {scan.status === "completed" ? (
-                      <span className="material-symbols-outlined h-5 w-5" style={{ fontVariationSettings: "'FILL' 1" }}>check_circle</span>
+                      <CheckCircle2 className="size-5" aria-hidden="true" />
                     ) : scan.status === "running" ? (
-                      <span className="material-symbols-outlined h-5 w-5 animate-pulse" style={{ fontVariationSettings: "'FILL' 1" }}>radar</span>
+                      <Radar className="size-5 animate-pulse" aria-hidden="true" />
                     ) : scan.status === "failed" || scan.status === "canceled" ? (
-                      <span className="material-symbols-outlined h-5 w-5">warning</span>
+                      <AlertTriangle className="size-5" aria-hidden="true" />
                     ) : (
-                      <span className="material-symbols-outlined h-5 w-5">folder_open</span>
+                      <FolderOpen className="size-5" aria-hidden="true" />
                     )}
                   </div>
                   <div>
                     <div className="flex items-center gap-1.5">
-                      <span className="font-code text-sm font-semibold text-on-surface">scan-{scan.id}</span>
+                      <span className="font-mono text-sm font-semibold text-foreground">scan-{scan.id}</span>
                       <span
                         className={cn(
-                          "rounded border px-1.5 py-0.5 font-code text-[10px] font-bold",
+                          "rounded border px-1.5 py-0.5 font-mono text-[10px] font-bold",
                           SCAN_STATUS_STYLES[scan.status]
                         )}
                       >
                         {SCAN_STATUS_LABELS[scan.status]}
                       </span>
                     </div>
-                    <p className="mt-1 text-[11px] text-outline-variant">
+                    <p className="mt-1 font-mono text-[11px] text-muted-foreground">
                       {formatDate(scan.started_at ?? scan.created_at)}
                     </p>
                   </div>
                 </div>
                 <div className="text-right">
-                  <div className="text-lg font-semibold text-secondary">
+                  <div className="font-mono text-lg font-semibold text-secondary">
                     {formatRiskScore(scan.risk_score)}
                   </div>
-                  <p className="text-[11px] text-outline">Score</p>
+                  <p className="font-mono text-[11px] text-muted-foreground">Score</p>
                 </div>
               </Link>
             ))}
@@ -316,8 +407,8 @@ function StatBlock({
 }) {
   return (
     <div>
-      <p className="mb-1 font-code text-[10px] font-bold tracking-wider text-outline uppercase">{label}</p>
-      <p className={cn("text-lg font-semibold text-on-surface", mono && "font-code text-sm", accent && "text-primary")}>
+      <p className="mb-1 font-mono text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{label}</p>
+      <p className={cn("text-lg font-semibold text-foreground", mono && "font-mono text-sm", accent && "text-success")}>
         {value}
       </p>
     </div>

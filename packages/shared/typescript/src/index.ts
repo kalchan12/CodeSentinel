@@ -18,6 +18,7 @@ export type FindingCategory =
   | "ai_insight";
 export type SourceType = "local" | "github";
 export type ScanStatus = "pending" | "running" | "completed" | "failed" | "canceled";
+export type FindingStatus = "open" | "acknowledged" | "false_positive" | "resolved";
 
 export const SEVERITY_ORDER: Severity[] = ["info", "low", "medium", "high", "critical"];
 
@@ -97,6 +98,7 @@ export interface Finding {
   metadata: Record<string, unknown>;
   risk_score: number | null;
   risk_level: Severity | null;
+  status?: FindingStatus;
   created_at: string;
 }
 

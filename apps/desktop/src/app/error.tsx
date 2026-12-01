@@ -2,6 +2,9 @@
 
 import { useEffect } from "react";
 import Link from "next/link";
+import { AlertTriangle, Home, RotateCw } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
 
 export default function ErrorBoundary({
   error,
@@ -15,25 +18,29 @@ export default function ErrorBoundary({
   }, [error]);
 
   return (
-    <div className="flex h-[80vh] flex-col items-center justify-center text-center">
-      <div className="bg-surface-container-high border border-outline-variant rounded-lg p-xl max-w-[600px] w-full tech-shadow">
-        <span className="material-symbols-outlined text-error text-6xl mb-md">warning</span>
-        <h2 className="text-[24px] font-bold text-on-surface mb-sm font-[Inter]">Something went wrong!</h2>
-        <p className="text-on-surface-variant mb-xl font-[Inter]">{error.message || "An unexpected error occurred while rendering the page."}</p>
-        
-        <div className="flex justify-center gap-md">
-          <button
-            onClick={() => reset()}
-            className="bg-primary text-on-primary px-6 py-2 rounded font-semibold hover:bg-primary-container transition-colors"
-          >
+    <div className="flex h-[80vh] flex-col items-center justify-center px-4 text-center">
+      <div className="w-full max-w-[600px] rounded-xl border border-border bg-surface p-8 tech-shadow">
+        <div className="mx-auto mb-4 flex size-14 items-center justify-center rounded-full border border-critical/30 bg-critical/10 text-critical">
+          <AlertTriangle className="size-7" aria-hidden="true" />
+        </div>
+        <h2 className="mb-2 font-sans text-2xl font-bold tracking-tight text-foreground">
+          Something went wrong!
+        </h2>
+        <p className="mb-8 font-sans text-sm text-muted-foreground">
+          {error.message || "An unexpected error occurred while rendering the page."}
+        </p>
+
+        <div className="flex flex-wrap justify-center gap-4">
+          <Button type="button" onClick={() => reset()}>
+            <RotateCw className="size-4" aria-hidden="true" />
             Try again
-          </button>
-          <Link
-            href="/"
-            className="border border-outline text-on-surface px-6 py-2 rounded font-semibold hover:bg-surface-bright transition-colors"
-          >
-            Return Home
-          </Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link href="/">
+              <Home className="size-4" aria-hidden="true" />
+              Return Home
+            </Link>
+          </Button>
         </div>
       </div>
     </div>

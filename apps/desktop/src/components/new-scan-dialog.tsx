@@ -2,9 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { Code2, FolderOpen, FolderX, Loader2, Play, Plus, Radar, Search } from "lucide-react";
 import { toast } from "sonner";
 import type { Project } from "@codesentinel/shared";
 
+import { NewProjectDialog } from "@/components/new-project-dialog";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -13,10 +17,9 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { NewProjectDialog } from "@/components/new-project-dialog";
+import { Input } from "@/components/ui/input";
 import { api, ApiError } from "@/lib/api";
 import { SCAN_STATUS_LABELS } from "@/lib/format";
-import { cn } from "@/lib/utils";
 
 export function NewScanDialog({
   open: controlledOpen,
@@ -39,17 +42,28 @@ export function NewScanDialog({
   const [search, setSearch] = useState("");
 
   useEffect(() => {
-    if (isOpen) {
-      setLoading(true);
-      api
-        .listProjects()
-        .then((data) => setProjects(data))
-        .catch((err) => {
+    if (!isOpen) return;
+    let active = true;
+    Promise.resolve()
+      .then(() => {
+        if (active) setLoading(true);
+        return api.listProjects();
+      })
+      .then((data) => {
+        if (active) setProjects(data);
+      })
+      .catch((err) => {
+        if (active) {
           toast.error(err instanceof Error ? err.message : "Failed to load projects");
           setProjects([]);
-        })
-        .finally(() => setLoading(false));
-    }
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [isOpen]);
 
   async function handleStartScan(project: Project) {
@@ -66,38 +80,39 @@ export function NewScanDialog({
     }
   }
 
-  const filteredProjects = (projects ?? []).filter((p) =>
-    p.name.toLowerCase().includes(search.toLowerCase()) ||
-    (p.local_path && p.local_path.toLowerCase().includes(search.toLowerCase())) ||
-    (p.repo_url && p.repo_url.toLowerCase().includes(search.toLowerCase()))
+  const filteredProjects = (projects ?? []).filter(
+    (p) =>
+      p.name.toLowerCase().includes(search.toLowerCase()) ||
+      (p.local_path && p.local_path.toLowerCase().includes(search.toLowerCase())) ||
+      (p.repo_url && p.repo_url.toLowerCase().includes(search.toLowerCase()))
   );
 
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
       {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
-      <DialogContent className="max-w-2xl max-h-[85vh] flex flex-col">
-        <DialogHeader className="border-b border-outline-variant pb-3">
-          <DialogTitle className="text-xl font-bold text-on-surface font-[Inter] flex items-center gap-2 break-words">
-            <span className="material-symbols-outlined text-primary text-[24px]" style={{ fontVariationSettings: "'FILL' 1" }}>
-              radar
-            </span>
+      <DialogContent className="flex max-h-[85vh] max-w-2xl flex-col">
+        <DialogHeader className="border-b border-border pb-3">
+          <DialogTitle className="flex items-center gap-2 font-sans text-xl font-bold text-foreground break-words">
+            <Radar className="size-6 shrink-0 text-primary" aria-hidden="true" />
             Run New Security Scan
           </DialogTitle>
-          <DialogDescription className="text-sm text-on-surface-variant font-[Inter] mt-1 break-words">
+          <DialogDescription className="mt-1 font-sans text-sm text-muted-foreground break-words">
             Select a project from your workspace to run static analysis, secrets detection, and dependency audits.
           </DialogDescription>
         </DialogHeader>
 
-        <div className="flex flex-col gap-3 py-2 flex-1 min-h-0">
+        <div className="flex min-h-0 flex-1 flex-col gap-3 py-2">
           {/* Search bar */}
-          {(projects && projects.length > 0) && (
+          {projects && projects.length > 0 && (
             <div className="relative">
-              <span className="material-symbols-outlined absolute left-3 top-2.5 text-on-surface-variant text-[18px]">
-                search
-              </span>
-              <input
-                className="w-full bg-background border border-outline-variant rounded-lg pl-10 pr-4 py-2 text-sm text-on-background placeholder:text-on-surface-variant/60 focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-all font-[JetBrains_Mono]"
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <Input
+                className="bg-background pl-9 font-mono"
                 placeholder="Search projects by name or path..."
+                aria-label="Search projects by name or path"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
@@ -105,19 +120,19 @@ export function NewScanDialog({
           )}
 
           {/* Project list */}
-          <div className="overflow-y-auto space-y-2 max-h-[420px] pr-1">
+          <div className="max-h-[420px] space-y-2 overflow-y-auto pr-1">
             {loading ? (
-              <div className="flex flex-col items-center justify-center py-12 gap-3 text-on-surface-variant">
-                <span className="material-symbols-outlined text-3xl animate-spin text-primary">sync</span>
-                <p className="text-sm font-[Inter]">Loading projects...</p>
+              <div className="flex flex-col items-center justify-center gap-3 py-12 text-muted-foreground">
+                <Loader2 className="size-7 animate-spin text-primary" aria-hidden="true" />
+                <p className="font-sans text-sm">Loading projects...</p>
               </div>
             ) : projects && projects.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-12 gap-3 text-center">
-                <div className="w-12 h-12 rounded-full bg-surface-container-high flex items-center justify-center text-on-surface-variant">
-                  <span className="material-symbols-outlined text-2xl">folder_off</span>
+              <div className="flex flex-col items-center justify-center gap-3 py-12 text-center">
+                <div className="flex size-12 items-center justify-center rounded-full bg-surface-2 text-muted-foreground">
+                  <FolderX className="size-6" aria-hidden="true" />
                 </div>
-                <h4 className="text-base font-semibold text-on-surface font-[Inter]">No Projects Found</h4>
-                <p className="text-xs text-on-surface-variant font-[Inter] max-w-sm break-words">
+                <h4 className="font-sans text-base font-semibold text-foreground">No Projects Found</h4>
+                <p className="max-w-sm font-sans text-xs text-muted-foreground break-words">
                   Add your first local codebase or GitHub repository before launching a scan.
                 </p>
                 <div className="mt-2">
@@ -126,47 +141,46 @@ export function NewScanDialog({
                       api.listProjects().then(setProjects);
                     }}
                     trigger={
-                      <button className="bg-primary hover:bg-primary/90 text-on-primary font-semibold text-xs px-4 py-2 rounded-lg flex items-center gap-1.5 transition-all cyber-glow cursor-pointer whitespace-nowrap">
-                        <span className="material-symbols-outlined text-[16px]">add</span>
+                      <Button type="button" size="sm" className="whitespace-nowrap cyber-glow">
+                        <Plus className="size-4" aria-hidden="true" />
                         Add Project
-                      </button>
+                      </Button>
                     }
                   />
                 </div>
               </div>
             ) : filteredProjects.length === 0 ? (
-              <div className="py-8 text-center text-sm text-on-surface-variant font-[Inter] break-words">
+              <div className="py-8 text-center font-sans text-sm text-muted-foreground break-words">
                 No projects match &ldquo;{search}&rdquo;.
               </div>
             ) : (
               filteredProjects.map((project) => {
                 const isStarting = startingProjectId === project.id;
                 const isLocal = project.source_type === "local";
+                const SourceIcon = isLocal ? FolderOpen : Code2;
 
                 return (
                   <div
                     key={project.id}
-                    className="p-3 bg-surface-container border border-outline-variant rounded-xl hover:border-primary/50 transition-all flex items-center justify-between gap-4 group overflow-hidden"
+                    className="group flex items-center justify-between gap-4 overflow-hidden rounded-xl border border-border bg-surface-2 p-3 transition-all hover:border-primary/50"
                   >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-10 h-10 rounded-lg bg-surface-container-high border border-outline-variant flex items-center justify-center shrink-0 text-primary group-hover:border-primary/50 transition-colors">
-                        <span className="material-symbols-outlined text-[20px]">
-                          {isLocal ? "folder_open" : "code"}
-                        </span>
+                    <div className="flex min-w-0 items-center gap-3">
+                      <div className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-border bg-elevated text-primary transition-colors group-hover:border-primary/50">
+                        <SourceIcon className="size-5" aria-hidden="true" />
                       </div>
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
-                          <h4 className="text-sm font-semibold text-on-surface font-[Inter] truncate">
+                          <h4 className="truncate font-sans text-sm font-semibold text-foreground">
                             {project.name}
                           </h4>
-                          <span className="px-1.5 py-0.5 rounded text-[10px] font-bold font-[JetBrains_Mono] uppercase bg-surface-container-high border border-outline-variant text-on-surface-variant shrink-0">
+                          <Badge variant="outline" className="shrink-0 px-1.5 py-0 font-mono text-[10px] uppercase">
                             {isLocal ? "Local" : "GitHub"}
-                          </span>
+                          </Badge>
                         </div>
-                        <p className="text-xs text-on-surface-variant font-[JetBrains_Mono] truncate mt-0.5">
+                        <p className="mt-0.5 truncate font-mono text-xs text-muted-foreground">
                           {project.local_path ?? project.repo_url}
                         </p>
-                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-[11px] text-outline font-[JetBrains_Mono]">
+                        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] text-muted-foreground">
                           <span>
                             {project.scan_count === 0
                               ? "Never scanned"
@@ -177,12 +191,12 @@ export function NewScanDialog({
                                 }`}
                           </span>
                           {project.last_scan_score !== null && (
-                            <span className="text-secondary font-bold">
+                            <span className="font-bold text-secondary">
                               Score: {Math.round(project.last_scan_score)}/100
                             </span>
                           )}
                           {project.last_scan_findings_count !== null && (
-                            <span className="text-error font-bold">
+                            <span className="font-bold text-critical">
                               {project.last_scan_findings_count} findings
                             </span>
                           )}
@@ -190,23 +204,25 @@ export function NewScanDialog({
                       </div>
                     </div>
 
-                    <button
+                    <Button
+                      type="button"
+                      size="sm"
                       onClick={() => handleStartScan(project)}
                       disabled={isStarting || startingProjectId !== null}
-                      className="shrink-0 whitespace-nowrap bg-primary hover:bg-primary/90 text-on-primary font-semibold text-xs px-4 py-2 rounded-lg flex items-center gap-1.5 transition-all cyber-glow disabled:opacity-50 cursor-pointer"
+                      className="shrink-0 whitespace-nowrap cyber-glow"
                     >
                       {isStarting ? (
                         <>
-                          <span className="material-symbols-outlined text-sm animate-spin">progress_activity</span>
+                          <Loader2 className="size-4 animate-spin" aria-hidden="true" />
                           <span>Starting…</span>
                         </>
                       ) : (
                         <>
-                          <span className="material-symbols-outlined text-sm">play_arrow</span>
+                          <Play className="size-3.5" aria-hidden="true" />
                           <span>Run Scan</span>
                         </>
                       )}
-                    </button>
+                    </Button>
                   </div>
                 );
               })
@@ -214,24 +230,24 @@ export function NewScanDialog({
           </div>
         </div>
 
-        <div className="border-t border-outline-variant pt-3 flex items-center justify-between mt-auto">
+        <div className="mt-auto flex items-center justify-between border-t border-border pt-3">
           <NewProjectDialog
             onCreated={() => {
               api.listProjects().then(setProjects);
             }}
             trigger={
-              <button className="text-xs text-primary hover:underline font-semibold font-[Inter] flex items-center gap-1 cursor-pointer">
-                <span className="material-symbols-outlined text-sm">add</span>
+              <button
+                type="button"
+                className="flex cursor-pointer items-center gap-1 font-sans text-xs font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <Plus className="size-3.5" aria-hidden="true" />
                 Add another project
               </button>
             }
           />
-          <button
-            onClick={() => setIsOpen(false)}
-            className="px-4 py-1.5 border border-outline-variant rounded-lg text-xs font-semibold text-on-surface hover:bg-surface-container transition-colors cursor-pointer"
-          >
+          <Button type="button" variant="outline" size="sm" onClick={() => setIsOpen(false)}>
             Cancel
-          </button>
+          </Button>
         </div>
       </DialogContent>
     </Dialog>

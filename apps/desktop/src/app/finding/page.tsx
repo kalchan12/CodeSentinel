@@ -6,12 +6,33 @@ import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
-import type { Finding, Project, Severity } from "@codesentinel/shared";
+import type { Finding, FindingStatus, Project } from "@codesentinel/shared";
 import { CATEGORY_LABELS } from "@codesentinel/shared";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Ban,
+  Brain,
+  CheckCircle2,
+  CircleDot,
+  Copy,
+  Eye,
+  Info,
+  Loader2,
+  RotateCcw,
+  Search,
+  Shield,
+  ShieldCheck,
+  Sparkles,
+  Terminal,
+  Zap,
+  type LucideIcon,
+} from "lucide-react";
 
-import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { SeverityBadge } from "@/components/ui/severity-badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
@@ -22,9 +43,56 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { api } from "@/lib/api";
-import { formatDate, SEVERITY_LABELS, SEVERITY_TEXT_CLASSES } from "@/lib/format";
+import {
+  formatDate,
+  SEVERITY_BORDER_CLASSES,
+  SEVERITY_LABELS,
+  SEVERITY_TEXT_CLASSES,
+} from "@/lib/format";
 import { openTerminal } from "@/lib/terminal-state";
 import { cn } from "@/lib/utils";
+
+const FINDING_STATUS_CONFIG: Record<
+  FindingStatus,
+  { label: string; className: string; Icon: LucideIcon }
+> = {
+  open: {
+    label: "Open",
+    className: "bg-critical/15 text-critical border-critical/30",
+    Icon: CircleDot,
+  },
+  acknowledged: {
+    label: "Acknowledged",
+    className: "bg-medium/15 text-medium border-medium/30",
+    Icon: Eye,
+  },
+  false_positive: {
+    label: "Ignored",
+    className: "bg-surface-2 text-muted-foreground border-border",
+    Icon: Ban,
+  },
+  resolved: {
+    label: "Resolved",
+    className: "bg-success/15 text-success border-success/30",
+    Icon: CheckCircle2,
+  },
+};
+
+function FindingStatusBadge({ status = "open" }: { status?: FindingStatus }) {
+  const cfg = FINDING_STATUS_CONFIG[status] ?? FINDING_STATUS_CONFIG.open;
+  const Icon = cfg.Icon;
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-mono font-semibold uppercase tracking-wide whitespace-nowrap",
+        cfg.className
+      )}
+    >
+      <Icon className="h-3 w-3 shrink-0" aria-hidden="true" />
+      <span>{cfg.label}</span>
+    </span>
+  );
+}
 
 export default function FindingPage() {
   return (
@@ -38,27 +106,39 @@ function FindingContent() {
   const searchParams = useSearchParams();
   const scanId = Number(searchParams.get("scan")) || null;
   const findingId = searchParams.get("id") ?? null;
+  const initialSearch = searchParams.get("search") ?? "";
 
   if (findingId) {
     return <SingleFindingDetailView scanId={scanId} findingId={findingId} />;
   }
 
-  return <FindingsExplorerView initialScanId={scanId} />;
+  return <FindingsExplorerView initialScanId={scanId} initialSearch={initialSearch} />;
 }
 
 // ----------------------------------------------------------------------------
 // Findings Explorer View (Displayed when /finding is opened directly from nav)
 // ----------------------------------------------------------------------------
 
-function FindingsExplorerView({ initialScanId }: { initialScanId: number | null }) {
+function FindingsExplorerView({
+  initialScanId,
+  initialSearch,
+}: {
+  initialScanId: number | null;
+  initialSearch: string;
+}) {
   const router = useRouter();
   const [projects, setProjects] = useState<Project[]>([]);
   const [selectedProjectId, setSelectedProjectId] = useState<string>("all");
   const [findings, setFindings] = useState<Finding[] | null>(null);
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(initialSearch);
   const [severityFilter, setSeverityFilter] = useState<string>("all");
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
+  const [statusFilter, setStatusFilter] = useState<string>("all");
+
+  useEffect(() => {
+    setSearch(initialSearch);
+  }, [initialSearch]);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -98,12 +178,14 @@ function FindingsExplorerView({ initialScanId }: { initialScanId: number | null 
     loadData();
   }, [loadData]);
 
-  // Filter findings based on text search, severity, and category
+  // Filter findings based on text search, severity, category, and status
   const filteredFindings = useMemo(() => {
     if (!findings) return [];
     return findings.filter((f) => {
       if (severityFilter !== "all" && f.severity !== severityFilter) return false;
       if (categoryFilter !== "all" && f.category !== categoryFilter) return false;
+      const findingStatus: FindingStatus = f.status ?? "open";
+      if (statusFilter !== "all" && findingStatus !== statusFilter) return false;
       if (search.trim()) {
         const q = search.toLowerCase();
         const matchesTitle = f.title.toLowerCase().includes(q);
@@ -114,7 +196,7 @@ function FindingsExplorerView({ initialScanId }: { initialScanId: number | null 
       }
       return true;
     });
-  }, [findings, severityFilter, categoryFilter, search]);
+  }, [findings, severityFilter, categoryFilter, statusFilter, search]);
 
   // Calculate live severity counts
   const severityCounts = useMemo(() => {
@@ -147,32 +229,27 @@ function FindingsExplorerView({ initialScanId }: { initialScanId: number | null 
   return (
     <div className="max-w-[1440px] mx-auto space-y-6">
       {/* Header */}
-      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-end gap-4 pb-4 border-b border-outline-variant/60">
+      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-end gap-4 pb-4 border-b border-border">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <span
-              className="material-symbols-outlined text-primary text-[28px]"
-              style={{ fontVariationSettings: "'FILL' 1" }}
-            >
-              security
-            </span>
-            <h2 className="text-[24px] leading-[32px] tracking-[-0.01em] font-semibold text-on-surface font-[Inter]">
+            <Shield className="h-7 w-7 text-primary shrink-0" aria-hidden="true" />
+            <h2 className="text-2xl leading-8 tracking-tight font-semibold text-foreground font-sans">
               Findings Explorer
             </h2>
           </div>
-          <p className="text-on-surface-variant text-[13px] leading-[18px] font-[Inter]">
-            Inspect, filter, and prioritize security findings, code flaws, and vulnerabilities across your scans.
+          <p className="text-muted-foreground text-[13px] leading-[18px] font-sans">
+            Inspect, filter, triage, and prioritize security findings, code flaws, and vulnerabilities across your scans.
           </p>
         </div>
 
         {projects.length > 0 && (
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <div className="w-56">
               <Select value={selectedProjectId} onValueChange={setSelectedProjectId}>
-                <SelectTrigger className="bg-surface-container-low border-outline-variant text-xs h-9">
+                <SelectTrigger className="bg-surface border-border text-xs h-9 font-mono" aria-label="Filter by project">
                   <SelectValue placeholder="Filter by project" />
                 </SelectTrigger>
-                <SelectContent className="bg-surface-container border-outline-variant text-xs">
+                <SelectContent className="text-xs font-mono">
                   <SelectItem value="all">All Projects</SelectItem>
                   {projects.map((p) => (
                     <SelectItem key={p.id} value={String(p.id)}>
@@ -182,64 +259,63 @@ function FindingsExplorerView({ initialScanId }: { initialScanId: number | null 
                 </SelectContent>
               </Select>
             </div>
-            <Link
-              href="/projects"
-              className="bg-primary hover:bg-primary/90 text-on-primary font-semibold text-xs px-3.5 py-2 rounded-lg flex items-center gap-1.5 transition-all cyber-glow whitespace-nowrap"
-            >
-              <span className="material-symbols-outlined text-[16px]">bolt</span>
-              Run New Scan
-            </Link>
+            <Button asChild size="sm" className="font-sans">
+              <Link href="/projects">
+                <Zap className="h-4 w-4" aria-hidden="true" />
+                Run New Scan
+              </Link>
+            </Button>
           </div>
         )}
       </div>
 
       {/* Severity KPI Overview */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-        <div className="bg-surface-container-low border border-outline-variant rounded-xl p-3.5 flex flex-col justify-between">
-          <span className="text-[10px] font-bold font-[JetBrains_Mono] text-on-surface-variant uppercase">
+        <div className="bg-surface border border-border rounded-xl p-3.5 flex flex-col justify-between">
+          <span className="text-[10px] font-bold font-mono text-muted-foreground uppercase">
             Total Findings
           </span>
-          <span className="text-2xl font-bold font-[JetBrains_Mono] text-on-surface mt-1">
+          <span className="text-2xl font-bold font-mono text-foreground mt-1">
             {severityCounts.total}
           </span>
         </div>
-        <div className="bg-surface-container-low border border-error/30 rounded-xl p-3.5 flex flex-col justify-between">
-          <span className="text-[10px] font-bold font-[JetBrains_Mono] text-error uppercase">
+        <div className="bg-surface border border-critical/30 rounded-xl p-3.5 flex flex-col justify-between">
+          <span className="text-[10px] font-bold font-mono text-critical uppercase">
             Critical
           </span>
-          <span className="text-2xl font-bold font-[JetBrains_Mono] text-error mt-1">
+          <span className="text-2xl font-bold font-mono text-critical mt-1">
             {severityCounts.critical}
           </span>
         </div>
-        <div className="bg-surface-container-low border border-tertiary/30 rounded-xl p-3.5 flex flex-col justify-between">
-          <span className="text-[10px] font-bold font-[JetBrains_Mono] text-tertiary uppercase">
+        <div className="bg-surface border border-high/30 rounded-xl p-3.5 flex flex-col justify-between">
+          <span className="text-[10px] font-bold font-mono text-high uppercase">
             High
           </span>
-          <span className="text-2xl font-bold font-[JetBrains_Mono] text-tertiary mt-1">
+          <span className="text-2xl font-bold font-mono text-high mt-1">
             {severityCounts.high}
           </span>
         </div>
-        <div className="bg-surface-container-low border border-secondary/30 rounded-xl p-3.5 flex flex-col justify-between">
-          <span className="text-[10px] font-bold font-[JetBrains_Mono] text-secondary uppercase">
+        <div className="bg-surface border border-medium/30 rounded-xl p-3.5 flex flex-col justify-between">
+          <span className="text-[10px] font-bold font-mono text-medium uppercase">
             Medium
           </span>
-          <span className="text-2xl font-bold font-[JetBrains_Mono] text-secondary mt-1">
+          <span className="text-2xl font-bold font-mono text-medium mt-1">
             {severityCounts.medium}
           </span>
         </div>
-        <div className="bg-surface-container-low border border-outline-variant rounded-xl p-3.5 flex flex-col justify-between col-span-2 sm:col-span-1">
-          <span className="text-[10px] font-bold font-[JetBrains_Mono] text-on-surface-variant uppercase">
+        <div className="bg-surface border border-low/30 rounded-xl p-3.5 flex flex-col justify-between col-span-2 sm:col-span-1">
+          <span className="text-[10px] font-bold font-mono text-low uppercase">
             Low / Info
           </span>
-          <span className="text-2xl font-bold font-[JetBrains_Mono] text-on-surface-variant mt-1">
+          <span className="text-2xl font-bold font-mono text-low mt-1">
             {severityCounts.low + severityCounts.info}
           </span>
         </div>
       </div>
 
       {/* Filter Toolbar */}
-      <div className="bg-surface-container-low border border-outline-variant rounded-xl p-3 flex flex-col md:flex-row items-center justify-between gap-3">
-        <div className="flex items-center gap-1.5 flex-wrap w-full md:w-auto">
+      <div className="bg-surface border border-border rounded-xl p-3 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
+        <div className="flex items-center gap-1.5 flex-wrap">
           {(["all", "critical", "high", "medium", "low"] as const).map((sev) => {
             const count =
               sev === "all"
@@ -253,23 +329,25 @@ function FindingsExplorerView({ initialScanId }: { initialScanId: number | null 
                 type="button"
                 onClick={() => setSeverityFilter(sev)}
                 className={cn(
-                  "px-3 py-1 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 capitalize cursor-pointer",
+                  "px-3 py-1 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 capitalize cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   isSelected
                     ? sev === "critical"
-                      ? "bg-error text-on-error shadow-sm"
+                      ? "bg-critical text-primary-foreground shadow-sm"
                       : sev === "high"
-                      ? "bg-tertiary text-on-tertiary shadow-sm"
-                      : sev === "medium"
-                      ? "bg-secondary text-on-secondary shadow-sm"
-                      : "bg-primary text-on-primary shadow-sm"
-                    : "bg-surface-container text-on-surface-variant hover:text-on-surface border border-outline-variant/60"
+                        ? "bg-high text-background shadow-sm"
+                        : sev === "medium"
+                          ? "bg-medium text-background shadow-sm"
+                          : sev === "low"
+                            ? "bg-low text-background shadow-sm"
+                            : "bg-primary text-primary-foreground shadow-sm"
+                    : "bg-surface-2 text-muted-foreground hover:text-foreground border border-border"
                 )}
               >
                 <span>{sev}</span>
                 <span
                   className={cn(
-                    "px-1.5 py-0.5 rounded text-[10px] font-[JetBrains_Mono] font-bold",
-                    isSelected ? "bg-black/25 text-inherit" : "bg-surface-container-highest text-on-surface-variant"
+                    "px-1.5 py-0.5 rounded text-[10px] font-mono font-bold",
+                    isSelected ? "bg-black/25 text-inherit" : "bg-elevated text-muted-foreground"
                   )}
                 >
                   {count}
@@ -279,13 +357,28 @@ function FindingsExplorerView({ initialScanId }: { initialScanId: number | null 
           })}
         </div>
 
-        <div className="flex items-center gap-2 w-full md:w-auto">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="w-40">
+            <Select value={statusFilter} onValueChange={setStatusFilter}>
+              <SelectTrigger className="bg-surface-2 border-border text-xs h-8 font-mono" aria-label="Filter by triage status">
+                <SelectValue placeholder="Status" />
+              </SelectTrigger>
+              <SelectContent className="text-xs font-mono">
+                <SelectItem value="all">All Statuses</SelectItem>
+                <SelectItem value="open">Open</SelectItem>
+                <SelectItem value="acknowledged">Acknowledged</SelectItem>
+                <SelectItem value="resolved">Resolved</SelectItem>
+                <SelectItem value="false_positive">Ignored</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
           <div className="w-40">
             <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-              <SelectTrigger className="bg-surface-container border-outline-variant text-xs h-8">
+              <SelectTrigger className="bg-surface-2 border-border text-xs h-8 font-mono" aria-label="Filter by category">
                 <SelectValue placeholder="Category" />
               </SelectTrigger>
-              <SelectContent className="bg-surface-container border-outline-variant text-xs">
+              <SelectContent className="text-xs font-mono">
                 <SelectItem value="all">All Categories</SelectItem>
                 {Object.entries(CATEGORY_LABELS).map(([catKey, catLabel]) => (
                   <SelectItem key={catKey} value={catKey}>
@@ -296,15 +389,17 @@ function FindingsExplorerView({ initialScanId }: { initialScanId: number | null 
             </Select>
           </div>
 
-          <div className="relative w-full md:w-64">
-            <span className="material-symbols-outlined absolute left-2.5 top-1/2 -translate-y-1/2 text-on-surface-variant text-[16px]">
-              search
-            </span>
+          <div className="relative flex-1 min-w-[200px] md:w-64">
+            <Search
+              className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground h-4 w-4 pointer-events-none"
+              aria-hidden="true"
+            />
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search rule, file, issue..."
-              className="pl-8 h-8 bg-surface-container border-outline-variant text-xs text-on-surface placeholder:text-on-surface-variant/60"
+              aria-label="Search findings"
+              className="pl-8 h-8 text-xs font-mono"
             />
           </div>
         </div>
@@ -312,138 +407,133 @@ function FindingsExplorerView({ initialScanId }: { initialScanId: number | null 
 
       {/* Findings Table or Empty State */}
       {filteredFindings.length === 0 ? (
-        <div className="bg-surface-container-low border border-outline-variant rounded-xl p-16 text-center space-y-4">
-          <div className="w-16 h-16 rounded-full bg-surface-container-high flex items-center justify-center text-primary mx-auto">
-            <span className="material-symbols-outlined text-3xl">verified_user</span>
+        <div className="bg-surface border border-border rounded-xl p-16 text-center space-y-4">
+          <div className="w-16 h-16 rounded-full bg-elevated flex items-center justify-center text-primary mx-auto">
+            <ShieldCheck className="h-8 w-8" aria-hidden="true" />
           </div>
-          <h3 className="text-lg font-bold text-on-surface font-[Inter]">
+          <h3 className="text-lg font-bold text-foreground font-sans">
             {findings && findings.length > 0
               ? "No findings match your active filters"
               : "No Security Findings Recorded"}
           </h3>
-          <p className="max-w-md text-xs text-on-surface-variant font-[Inter] mx-auto">
+          <p className="max-w-md text-xs text-muted-foreground font-sans mx-auto">
             {findings && findings.length > 0
-              ? "Try clearing your search keyword or switching severity filters to view other findings."
+              ? "Try clearing your search keyword or switching severity/status filters to view other findings."
               : "CodeSentinel has not detected any vulnerabilities yet. Run a scan on your projects to discover exposed secrets, dependencies, and code flaws."}
           </p>
           {(!findings || findings.length === 0) && (
-            <Link
-              href="/projects"
-              className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-primary px-5 py-2.5 text-xs font-bold text-on-primary transition-all hover:bg-primary/90 cyber-glow cursor-pointer"
-            >
-              <span className="material-symbols-outlined text-[16px]">bolt</span>
-              Go to Projects & Scans
-            </Link>
+            <Button asChild className="mt-2">
+              <Link href="/projects">
+                <Zap className="h-4 w-4" aria-hidden="true" />
+                Go to Projects & Scans
+              </Link>
+            </Button>
           )}
         </div>
       ) : (
-        <div className="bg-surface-container-low border border-outline-variant rounded-xl overflow-hidden tech-shadow">
+        <div className="bg-surface border border-border rounded-xl overflow-hidden tech-shadow">
           <Table>
-            <TableHeader className="bg-surface-container/50">
-              <TableRow className="border-outline-variant/60 hover:bg-transparent">
-                <TableHead className="w-[120px] text-[10px] font-bold font-[JetBrains_Mono] uppercase text-on-surface-variant">
+            <TableHeader>
+              <TableRow className="hover:bg-transparent">
+                <TableHead className="w-[120px] text-[10px] font-bold font-mono uppercase">
                   Severity
                 </TableHead>
-                <TableHead className="text-[10px] font-bold font-[JetBrains_Mono] uppercase text-on-surface-variant">
+                <TableHead className="text-[10px] font-bold font-mono uppercase">
                   Vulnerability & Rule
                 </TableHead>
-                <TableHead className="text-[10px] font-bold font-[JetBrains_Mono] uppercase text-on-surface-variant">
+                <TableHead className="text-[10px] font-bold font-mono uppercase">
                   Location
                 </TableHead>
-                <TableHead className="w-[120px] text-[10px] font-bold font-[JetBrains_Mono] uppercase text-on-surface-variant">
+                <TableHead className="w-[120px] text-[10px] font-bold font-mono uppercase">
                   Engine
                 </TableHead>
-                <TableHead className="w-[100px] text-[10px] font-bold font-[JetBrains_Mono] uppercase text-on-surface-variant text-right">
+                <TableHead className="w-[130px] text-[10px] font-bold font-mono uppercase">
+                  Status
+                </TableHead>
+                <TableHead className="w-[90px] text-[10px] font-bold font-mono uppercase text-right">
                   Score
                 </TableHead>
-                <TableHead className="w-[120px] text-[10px] font-bold font-[JetBrains_Mono] uppercase text-on-surface-variant text-right">
+                <TableHead className="w-[120px] text-[10px] font-bold font-mono uppercase text-right">
                   Action
                 </TableHead>
               </TableRow>
             </TableHeader>
-            <TableBody className="divide-y divide-outline-variant/40 font-[Inter]">
-              {filteredFindings.map((item) => {
-                const sevBadge = cn(
-                  "px-2 py-0.5 rounded text-[10px] font-bold font-[JetBrains_Mono] uppercase border",
-                  item.severity === "critical" && "bg-error/15 text-error border-error/30",
-                  item.severity === "high" && "bg-tertiary/15 text-tertiary border-tertiary/30",
-                  item.severity === "medium" && "bg-secondary/15 text-secondary border-secondary/30",
-                  item.severity === "low" && "bg-outline/15 text-on-surface-variant border-outline/30",
-                  item.severity === "info" && "bg-outline-variant/15 text-on-surface-variant border-outline-variant/30"
-                );
-
-                return (
-                  <TableRow
-                    key={item.id}
-                    onClick={() => router.push(`/finding?scan=${item.scan_id}&id=${item.id}`)}
-                    className="hover:bg-surface-container/40 transition-colors cursor-pointer group"
-                  >
-                    <TableCell>
-                      <span className={sevBadge}>{item.severity}</span>
-                    </TableCell>
-                    <TableCell>
-                      <div className="font-semibold text-xs text-on-surface group-hover:text-primary transition-colors">
-                        {item.title}
-                      </div>
-                      <div className="text-[11px] text-on-surface-variant font-[JetBrains_Mono] mt-0.5">
-                        {item.rule_id ?? item.category}
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <div
-                        className="text-xs text-on-surface font-[JetBrains_Mono] truncate max-w-[260px]"
-                        title={`${item.file}:${item.line_start ?? "\u2014"}`}
-                      >
-                        <span className="text-outline">{item.file}</span>
-                        {item.line_start != null && (
-                          <span className="text-primary font-bold">:{item.line_start}</span>
-                        )}
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <span className="text-[10px] font-bold font-[JetBrains_Mono] uppercase px-2 py-0.5 rounded bg-surface-container border border-outline-variant text-on-surface-variant">
-                        {item.analyzer}
-                      </span>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      {item.risk_score != null ? (
-                        <span className={cn("text-xs font-bold font-[JetBrains_Mono]", SEVERITY_TEXT_CLASSES[item.severity])}>
-                          {Math.round(item.risk_score)}
-                          <span className="text-[10px] text-on-surface-variant font-normal">/100</span>
-                        </span>
-                      ) : (
-                        <span className="text-xs text-on-surface-variant font-[JetBrains_Mono]">—</span>
+            <TableBody className="font-sans">
+              {filteredFindings.map((item) => (
+                <TableRow
+                  key={item.id}
+                  onClick={() => router.push(`/finding?scan=${item.scan_id}&id=${item.id}`)}
+                  className="cursor-pointer group"
+                >
+                  <TableCell>
+                    <SeverityBadge severity={item.severity} size="sm" uppercase />
+                  </TableCell>
+                  <TableCell>
+                    <div className="font-semibold text-xs text-foreground group-hover:text-primary transition-colors">
+                      {item.title}
+                    </div>
+                    <div className="text-[11px] text-muted-foreground font-mono mt-0.5">
+                      {item.rule_id ?? item.category}
+                    </div>
+                  </TableCell>
+                  <TableCell>
+                    <div
+                      className="text-xs text-foreground font-mono truncate max-w-[260px]"
+                      title={`${item.file}:${item.line_start ?? "\u2014"}`}
+                    >
+                      <span className="text-muted-foreground">{item.file}</span>
+                      {item.line_start != null && (
+                        <span className="text-primary font-bold">:{item.line_start}</span>
                       )}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <div className="flex items-center justify-end gap-2">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            openTerminal({
-                              cmd: "opencode",
-                              initialPrompt: `Fix security finding "${item.title}" in ${item.file}:${item.line_start || 1}`,
-                            });
-                          }}
-                          className="p-1 hover:bg-surface-container rounded text-on-surface-variant hover:text-primary transition-colors cursor-pointer"
-                          title="Launch interactive AI fix in embedded terminal"
-                        >
-                          <span className="material-symbols-outlined text-[16px]">terminal</span>
-                        </button>
-                        <Link
-                          href={`/finding?scan=${item.scan_id}&id=${item.id}`}
-                          onClick={(e) => e.stopPropagation()}
-                          className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
-                        >
-                          <span>Inspect</span>
-                          <span className="material-symbols-outlined text-[14px]">arrow_forward</span>
-                        </Link>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
+                    </div>
+                  </TableCell>
+                  <TableCell>
+                    <span className="text-[10px] font-bold font-mono uppercase px-2 py-0.5 rounded bg-surface-2 border border-border text-muted-foreground">
+                      {item.analyzer}
+                    </span>
+                  </TableCell>
+                  <TableCell>
+                    <FindingStatusBadge status={item.status ?? "open"} />
+                  </TableCell>
+                  <TableCell className="text-right">
+                    {item.risk_score != null ? (
+                      <span className={cn("text-xs font-bold font-mono", SEVERITY_TEXT_CLASSES[item.severity])}>
+                        {Math.round(item.risk_score)}
+                        <span className="text-[10px] text-muted-foreground font-normal">/100</span>
+                      </span>
+                    ) : (
+                      <span className="text-xs text-muted-foreground font-mono">—</span>
+                    )}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <div className="flex items-center justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openTerminal({
+                            cmd: "opencode",
+                            initialPrompt: `Fix security finding "${item.title}" in ${item.file}:${item.line_start || 1}`,
+                          });
+                        }}
+                        className="p-1.5 hover:bg-elevated rounded text-muted-foreground hover:text-primary transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        title="Launch interactive AI fix in embedded terminal"
+                        aria-label={`Fix ${item.title} in AI terminal`}
+                      >
+                        <Terminal className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                      <Link
+                        href={`/finding?scan=${item.scan_id}&id=${item.id}`}
+                        onClick={(e) => e.stopPropagation()}
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
+                      >
+                        <span>Inspect</span>
+                        <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                      </Link>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
             </TableBody>
           </Table>
         </div>
@@ -465,6 +555,7 @@ function SingleFindingDetailView({
 }) {
   const [finding, setFinding] = useState<Finding | null>(null);
   const [loading, setLoading] = useState(true);
+  const [updatingStatus, setUpdatingStatus] = useState<FindingStatus | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -491,6 +582,21 @@ function SingleFindingDetailView({
     load();
   }, [load]);
 
+  const handleTriage = async (nextStatus: FindingStatus) => {
+    if (!finding || updatingStatus !== null) return;
+    setUpdatingStatus(nextStatus);
+    try {
+      const updated = await api.updateFindingStatus(finding.id, nextStatus);
+      setFinding((prev) => (prev ? { ...prev, status: updated.status ?? nextStatus } : prev));
+      const label = FINDING_STATUS_CONFIG[nextStatus].label;
+      toast.success(`Finding marked as ${label}`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to update finding status");
+    } finally {
+      setUpdatingStatus(null);
+    }
+  };
+
   if (loading) {
     return (
       <div className="max-w-[1200px] mx-auto space-y-6">
@@ -503,54 +609,46 @@ function SingleFindingDetailView({
   if (!finding) {
     return (
       <div className="flex min-h-[50vh] flex-col items-center justify-center gap-3 text-center">
-        <span className="material-symbols-outlined h-12 w-12 text-primary">security</span>
-        <h3 className="text-lg font-semibold text-on-surface font-[Inter]">Finding Not Found</h3>
-        <p className="max-w-md text-xs text-on-surface-variant font-[Inter]">
+        <Shield className="h-12 w-12 text-primary" aria-hidden="true" />
+        <h3 className="text-lg font-semibold text-foreground font-sans">Finding Not Found</h3>
+        <p className="max-w-md text-xs text-muted-foreground font-sans">
           The finding ID does not match any current vulnerabilities recorded for this scan.
         </p>
         <Link
           href="/finding"
           className="mt-2 text-xs font-semibold text-primary hover:underline flex items-center gap-1"
         >
-          <span className="material-symbols-outlined text-sm">arrow_back</span>
+          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
           Back to All Findings
         </Link>
       </div>
     );
   }
 
+  const currentStatus: FindingStatus = finding.status ?? "open";
   const snippetLines = (finding.code_snippet ?? "").split("\n");
   const snippetStart = finding.metadata.snippet_start_line;
   const startLine = typeof snippetStart === "number" ? snippetStart : finding.line_start ?? 1;
   const vulnLineIndex = finding.line_start != null ? finding.line_start - startLine : -1;
 
-  const severityBadgeClass = cn(
-    "px-2 py-0.5 rounded text-[10px] leading-[12px] tracking-[0.08em] font-bold font-[JetBrains_Mono] uppercase border",
-    finding.severity === "critical" && "bg-error/15 text-error border-error/30",
-    finding.severity === "high" && "bg-tertiary/15 text-tertiary border-tertiary/30",
-    finding.severity === "medium" && "bg-secondary/15 text-secondary border-secondary/30",
-    finding.severity === "low" && "bg-outline/15 text-on-surface-variant border-outline/30",
-    finding.severity === "info" && "bg-outline-variant/15 text-on-surface-variant border-outline-variant/30"
-  );
-
   return (
-    <div className="max-w-[1200px] mx-auto space-y-lg overflow-hidden">
+    <div className="max-w-[1200px] mx-auto space-y-6 overflow-hidden">
       {/* Breadcrumb & Header */}
-      <div className="flex flex-col gap-sm border-b border-outline-variant pb-md">
+      <div className="flex flex-col gap-3 border-b border-border pb-4">
         <div className="flex items-center gap-2">
           <Link
             href="/finding"
-            className="inline-flex items-center gap-xs text-[13px] leading-[18px] text-on-surface-variant hover:text-primary transition-colors font-[Inter] w-fit"
+            className="inline-flex items-center gap-1.5 text-[13px] leading-[18px] text-muted-foreground hover:text-primary transition-colors font-sans w-fit"
           >
-            <span className="material-symbols-outlined text-[16px]">arrow_back</span>
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             All Findings
           </Link>
           {scanId && (
             <>
-              <span className="text-on-surface-variant text-xs">/</span>
+              <span className="text-muted-foreground text-xs">/</span>
               <Link
                 href={`/scan?scan=${scanId}`}
-                className="text-[13px] leading-[18px] text-on-surface-variant hover:text-primary transition-colors font-[Inter]"
+                className="text-[13px] leading-[18px] text-muted-foreground hover:text-primary transition-colors font-sans"
               >
                 Scan #{scanId}
               </Link>
@@ -558,115 +656,200 @@ function SingleFindingDetailView({
           )}
         </div>
 
-        <div className="flex flex-col md:flex-row items-start justify-between gap-md">
+        <div className="flex flex-col md:flex-row items-start justify-between gap-4">
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-sm mb-1">
-              <span className={cn(severityBadgeClass, "shadow-[0_0_8px_currentColor]")}>
-                {SEVERITY_LABELS[finding.severity]}
-              </span>
-              <span className="text-[13px] leading-[18px] text-on-surface-variant font-[JetBrains_Mono]">
+            <div className="flex flex-wrap items-center gap-2 mb-1.5">
+              <SeverityBadge severity={finding.severity} uppercase />
+              <FindingStatusBadge status={currentStatus} />
+              <span className="text-[13px] leading-[18px] text-muted-foreground font-mono">
                 {finding.rule_id ?? "CWE-89"}
               </span>
             </div>
-            <h2 className="text-[24px] leading-[32px] tracking-[-0.01em] font-semibold text-on-surface font-[Inter] break-words">
+            <h2 className="text-2xl leading-8 tracking-tight font-semibold text-foreground font-sans break-words">
               {finding.title}
             </h2>
           </div>
 
-          <div className="flex gap-sm shrink-0 w-full sm:w-auto flex-wrap">
-            <button
+          <div className="flex gap-2 shrink-0 w-full sm:w-auto flex-wrap">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
               onClick={() =>
                 openTerminal({
                   cmd: "opencode",
                   initialPrompt: `Fix security vulnerability "${finding.title}" in ${finding.file}:${finding.line_start || 1}`,
                 })
               }
-              className="px-md py-sm bg-surface-container hover:bg-surface-container-high text-on-surface hover:text-primary text-[12px] leading-[20px] rounded border border-outline-variant hover:border-primary transition-colors flex items-center justify-center gap-xs font-[JetBrains_Mono] cursor-pointer"
+              className="font-mono text-xs hover:text-primary hover:border-primary"
               title="Launch interactive OpenCode session for this finding"
             >
-              <span className="material-symbols-outlined text-[16px] text-primary">auto_fix_high</span>
+              <Sparkles className="h-4 w-4 text-primary" aria-hidden="true" />
               Fix in OpenCode
-            </button>
-            <button
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
               onClick={() =>
                 openTerminal({
                   cmd: "agy",
                   initialPrompt: `Review and fix security finding "${finding.title}" in ${finding.file}:${finding.line_start || 1}`,
                 })
               }
-              className="px-md py-sm bg-surface-container hover:bg-surface-container-high text-on-surface hover:text-secondary text-[12px] leading-[20px] rounded border border-outline-variant hover:border-secondary transition-colors flex items-center justify-center gap-xs font-[JetBrains_Mono] cursor-pointer"
+              className="font-mono text-xs hover:text-secondary hover:border-secondary"
               title="Launch interactive Antigravity CLI session for this finding"
             >
-              <span className="material-symbols-outlined text-[16px] text-secondary">psychology</span>
+              <Brain className="h-4 w-4 text-secondary" aria-hidden="true" />
               Fix in Antigravity
-            </button>
-            <Link
-              href={`/ai-analysis?finding=${finding.id}`}
-              className="px-md py-sm bg-primary hover:bg-primary/90 text-on-primary text-[12px] leading-[20px] rounded border border-primary luminous-glow transition-colors flex items-center justify-center gap-xs font-[JetBrains_Mono]"
+            </Button>
+            <Button asChild size="sm" className="font-mono text-xs">
+              <Link href={`/ai-analysis?finding=${finding.id}`}>
+                <Brain className="h-4 w-4" aria-hidden="true" />
+                AI Synthesis
+              </Link>
+            </Button>
+          </div>
+        </div>
+
+        {/* Triage Controls Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-surface p-3 mt-1">
+          <div className="flex items-center gap-2 text-xs font-mono text-muted-foreground">
+            <span>Triage Status:</span>
+            <FindingStatusBadge status={currentStatus} />
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={updatingStatus !== null || currentStatus === "acknowledged"}
+              onClick={() => handleTriage("acknowledged")}
+              className="h-8 text-xs font-mono border-medium/40 text-medium hover:bg-medium/15 hover:text-medium"
             >
-              <span className="material-symbols-outlined text-[16px]">psychology</span>
-              AI Synthesis
-            </Link>
+              {updatingStatus === "acknowledged" ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+              ) : (
+                <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+              Acknowledge
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={updatingStatus !== null || currentStatus === "resolved"}
+              onClick={() => handleTriage("resolved")}
+              className="h-8 text-xs font-mono border-success/40 text-success hover:bg-success/15 hover:text-success"
+            >
+              {updatingStatus === "resolved" ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+              ) : (
+                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+              Mark Resolved
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={updatingStatus !== null || currentStatus === "false_positive"}
+              onClick={() => handleTriage("false_positive")}
+              className="h-8 text-xs font-mono"
+            >
+              {updatingStatus === "false_positive" ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+              ) : (
+                <Ban className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+              Ignore
+            </Button>
+            {currentStatus !== "open" && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={updatingStatus !== null}
+                onClick={() => handleTriage("open")}
+                className="h-8 text-xs font-mono border-primary/40 text-primary hover:bg-primary/15"
+              >
+                {updatingStatus === "open" ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                ) : (
+                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                Reopen
+              </Button>
+            )}
           </div>
         </div>
       </div>
 
       {/* Bento Grid Layout */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-md">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         {/* Left Column: Meta + Code (8 cols) */}
-        <div className="lg:col-span-8 space-y-md">
+        <div className="lg:col-span-8 space-y-4">
           {/* Meta Info Card */}
           <div
             className={cn(
-              "bg-surface-container-low border border-outline-variant rounded-lg p-md flex gap-xl flex-wrap tech-shadow",
-              finding.severity === "critical" && "finding-critical",
-              finding.severity === "high" && "border-l-2 border-l-tertiary"
+              "bg-surface border border-border rounded-lg p-4 flex gap-8 flex-wrap tech-shadow",
+              SEVERITY_BORDER_CLASSES[finding.severity]
             )}
           >
             <div className="min-w-0">
-              <p className="text-[10px] leading-[12px] tracking-[0.08em] font-bold text-on-surface-variant font-[JetBrains_Mono] mb-1">
+              <p className="text-[10px] leading-3 tracking-wider font-bold text-muted-foreground font-mono uppercase mb-1">
                 Risk Score
               </p>
-              <p className={cn("text-[18px] leading-[24px] font-semibold font-[Inter]", SEVERITY_TEXT_CLASSES[finding.severity])}>
+              <p className={cn("text-lg leading-6 font-semibold font-sans", SEVERITY_TEXT_CLASSES[finding.severity])}>
                 {finding.risk_score != null ? finding.risk_score.toFixed(0) : "—"}
-                <span className="text-[13px] leading-[18px] text-on-surface-variant">/100</span>
+                <span className="text-[13px] leading-[18px] text-muted-foreground">/100</span>
               </p>
             </div>
             <div className="min-w-0">
-              <p className="text-[10px] leading-[12px] tracking-[0.08em] font-bold text-on-surface-variant font-[JetBrains_Mono] mb-1">
+              <p className="text-[10px] leading-3 tracking-wider font-bold text-muted-foreground font-mono uppercase mb-1">
                 Confidence
               </p>
-              <p className="text-[18px] leading-[24px] font-semibold text-secondary font-[Inter]">
+              <p className="text-lg leading-6 font-semibold text-secondary font-sans capitalize">
                 {formatConfidence(finding)}
               </p>
             </div>
             <div className="min-w-0 flex-1">
-              <p className="text-[10px] leading-[12px] tracking-[0.08em] font-bold text-on-surface-variant font-[JetBrains_Mono] mb-1">
+              <p className="text-[10px] leading-3 tracking-wider font-bold text-muted-foreground font-mono uppercase mb-1">
                 Location
               </p>
-              <p className="text-[13px] leading-[20px] text-on-surface font-[JetBrains_Mono] truncate" title={`${finding.file}:${finding.line_start ?? "—"}`}>
-                <span className="text-outline truncate">{finding.file}:</span>
+              <p
+                className="text-[13px] leading-5 text-foreground font-mono truncate"
+                title={`${finding.file}:${finding.line_start ?? "—"}`}
+              >
+                <span className="text-muted-foreground truncate">{finding.file}:</span>
                 {finding.line_start ?? "—"}
               </p>
             </div>
           </div>
 
           {/* Code Snippet */}
-          <div className="bg-surface-container-low border border-outline-variant rounded-lg overflow-hidden max-w-full tech-shadow">
-            <div className="bg-surface-container px-md py-sm border-b border-outline-variant flex justify-between items-center">
-              <span className="text-[11px] leading-[16px] text-on-surface-variant font-[JetBrains_Mono]">
+          <div className="bg-surface border border-border rounded-lg overflow-hidden max-w-full tech-shadow">
+            <div className="bg-surface-2 px-4 py-2 border-b border-border flex justify-between items-center">
+              <span className="text-[11px] leading-4 text-muted-foreground font-mono">
                 Vulnerable Code Snippet
               </span>
               <button
-                onClick={() => finding.code_snippet && navigator.clipboard.writeText(finding.code_snippet)}
-                className="text-on-surface-variant hover:text-on-surface"
+                type="button"
+                onClick={() => {
+                  if (finding.code_snippet) {
+                    navigator.clipboard.writeText(finding.code_snippet);
+                    toast.success("Copied code snippet");
+                  }
+                }}
+                aria-label="Copy code snippet"
+                className="text-muted-foreground hover:text-foreground transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded p-1"
               >
-                <span className="material-symbols-outlined text-[16px]">content_copy</span>
+                <Copy className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
-            <div className="p-0 text-[13px] leading-[20px] text-on-surface bg-background overflow-x-auto font-[JetBrains_Mono] max-w-full">
-              {snippetLines.length === 0 ? (
-                <p className="text-on-surface-variant p-4">No code snippet available.</p>
+            <div className="p-0 text-[13px] leading-5 text-foreground bg-background overflow-x-auto font-mono max-w-full">
+              {snippetLines.length === 0 || (snippetLines.length === 1 && snippetLines[0] === "") ? (
+                <p className="text-muted-foreground p-4">No code snippet available.</p>
               ) : (
                 <pre className="m-0 min-w-max">
                   <code className="block">
@@ -678,13 +861,13 @@ function SingleFindingDetailView({
                           key={lineNumber}
                           className={cn(
                             "flex",
-                            isVuln ? "bg-error/15 border-l-4 border-l-error" : "border-l-4 border-l-transparent"
+                            isVuln ? "bg-critical/15 border-l-4 border-l-critical" : "border-l-4 border-l-transparent"
                           )}
                         >
-                          <span className="text-on-surface-variant select-none px-4 py-0.5 bg-surface-container/50 border-r border-outline-variant/30 text-right w-12 shrink-0">
+                          <span className="text-muted-foreground select-none px-4 py-0.5 bg-surface-2/60 border-r border-border text-right w-12 shrink-0">
                             {String(lineNumber)}
                           </span>
-                          <span className="text-on-surface px-4 py-0.5 whitespace-pre">
+                          <span className="text-foreground px-4 py-0.5 whitespace-pre">
                             {renderCode(line)}
                           </span>
                         </span>
@@ -697,73 +880,77 @@ function SingleFindingDetailView({
           </div>
 
           {/* Explanation */}
-          <div className="bg-surface-container-low border border-outline-variant rounded-lg p-md tech-shadow">
-            <h3 className="text-[18px] leading-[24px] font-semibold text-on-surface flex items-center gap-sm mb-sm font-[Inter]">
-              <span className="material-symbols-outlined text-tertiary">info</span> Why it matters
+          <div className="bg-surface border border-border rounded-lg p-4 tech-shadow">
+            <h3 className="text-lg leading-6 font-semibold text-foreground flex items-center gap-2 mb-2 font-sans">
+              <Info className="h-5 w-5 text-high shrink-0" aria-hidden="true" />
+              Why it matters
             </h3>
-            <p className="text-[13px] leading-[18px] text-on-surface-variant leading-relaxed font-[Inter] break-words">
+            <p className="text-[13px] leading-relaxed text-muted-foreground font-sans break-words">
               {finding.description}
             </p>
           </div>
         </div>
 
         {/* Right Column: AI Analysis + Metadata (4 cols) */}
-        <div className="lg:col-span-4 space-y-md">
+        <div className="lg:col-span-4 space-y-4">
           {/* AI Analysis Panel */}
-          <div className="bg-surface-container-low border border-primary/20 rounded-lg overflow-hidden tech-shadow relative group hover:border-primary/40 transition-colors">
+          <div className="bg-surface border border-primary/25 rounded-lg overflow-hidden tech-shadow relative group hover:border-primary/40 transition-colors">
             <div className="absolute inset-0 bg-gradient-to-br from-primary/5 via-transparent to-transparent pointer-events-none" />
-            <div className="bg-primary/5 px-md py-sm border-b border-primary/10 flex items-center gap-sm relative z-10">
-              <span className="material-symbols-outlined text-primary">psychology</span>
-              <span className="text-[18px] leading-[24px] font-semibold text-primary font-[Inter]">
+            <div className="bg-primary/5 px-4 py-2 border-b border-primary/15 flex items-center gap-2 relative z-10">
+              <Brain className="h-5 w-5 text-primary shrink-0" aria-hidden="true" />
+              <span className="text-lg leading-6 font-semibold text-primary font-sans">
                 AI Analysis
               </span>
             </div>
-            <div className="p-md relative z-10 space-y-sm overflow-hidden">
-              <p className="text-[13px] leading-[18px] text-on-surface-variant font-[Inter] break-words">
+            <div className="p-4 relative z-10 space-y-2 overflow-hidden">
+              <p className="text-[13px] leading-[18px] text-muted-foreground font-sans break-words">
                 {getAiSummary(finding)}
               </p>
-              <div className="mt-md pt-md border-t border-outline-variant">
-                <h4 className="text-[10px] leading-[12px] tracking-[0.08em] font-bold text-on-surface-variant mb-sm uppercase font-[JetBrains_Mono]">
+              <div className="mt-4 pt-4 border-t border-border">
+                <h4 className="text-[10px] leading-3 tracking-wider font-bold text-muted-foreground mb-2 uppercase font-mono">
                   Recommended Fix
                 </h4>
-                <p className="text-[13px] leading-[18px] text-on-surface-variant mb-sm font-[Inter] break-words">
+                <p className="text-[13px] leading-[18px] text-muted-foreground mb-2 font-sans break-words">
                   {finding.remediation ?? "Use parameterized queries to safely bind variables."}
                 </p>
-                <div className="bg-background border border-outline-variant rounded p-sm overflow-x-auto max-w-full">
-                  <pre className="m-0 text-[11px] leading-[16px] text-secondary font-[JetBrains_Mono] min-w-max">
+                <div className="bg-background border border-border rounded p-2.5 overflow-x-auto max-w-full">
+                  <pre className="m-0 text-[11px] leading-4 text-secondary font-mono min-w-max">
                     <code className="block">{getRemediationExample(finding)}</code>
                   </pre>
                 </div>
-                <button
+                <Button
                   type="button"
+                  size="sm"
+                  variant="outline"
                   onClick={() =>
                     openTerminal({
                       cmd: "opencode",
                       initialPrompt: `Fix ${finding.title} in ${finding.file}:${finding.line_start || 1}`,
                     })
                   }
-                  className="w-full mt-sm py-1.5 bg-primary/15 hover:bg-primary/25 border border-primary/40 text-primary rounded text-[11px] font-[JetBrains_Mono] font-semibold transition-colors flex items-center justify-center gap-xs cursor-pointer"
+                  className="w-full mt-2 bg-primary/15 hover:bg-primary/25 border-primary/40 text-primary hover:text-primary font-mono text-[11px]"
                 >
-                  <span className="material-symbols-outlined text-sm">terminal</span>
+                  <Terminal className="h-3.5 w-3.5" aria-hidden="true" />
                   Open in AI Terminal
-                </button>
+                </Button>
               </div>
             </div>
           </div>
 
           {/* Metadata Panel */}
-          <div className="bg-surface-container-low border border-outline-variant rounded-lg p-md tech-shadow">
-            <h3 className="mb-3 text-[11px] leading-[16px] font-bold tracking-wider text-on-surface-variant uppercase font-[JetBrains_Mono]">
+          <div className="bg-surface border border-border rounded-lg p-4 tech-shadow">
+            <h3 className="mb-3 text-[11px] leading-4 font-bold tracking-wider text-muted-foreground uppercase font-mono">
               Metadata
             </h3>
-            <div className="space-y-0 text-[13px] leading-[18px] border border-outline-variant/50 rounded overflow-hidden">
-              <MetaRow label="Discovered" value={formatDate(finding.created_at)} />
-              <MetaRow label="Scanner Engine" value={finding.analyzer} mono className="bg-surface-container/30" />
-              <MetaRow label="Rule" value={finding.rule_id ?? "—"} mono />
-              <MetaRow label="Category" value={finding.category} mono className="bg-surface-container/30" />
-              <MetaRow label="Confidence" value={finding.confidence} mono />
-              <MetaRow label="Severity" value={SEVERITY_LABELS[finding.severity]} className="bg-surface-container/30" />
-              <MetaRow label="Line" value={finding.line_start != null ? String(finding.line_start) : "—"} mono />
+            <div className="space-y-0 text-[13px] leading-[18px] border border-border rounded overflow-hidden">
+              <MetaRow label="Status" value={FINDING_STATUS_CONFIG[currentStatus].label} mono />
+              <MetaRow label="Discovered" value={formatDate(finding.created_at)} className="bg-surface-2/40" />
+              <MetaRow label="Scanner Engine" value={finding.analyzer} mono />
+              <MetaRow label="Rule" value={finding.rule_id ?? "—"} mono className="bg-surface-2/40" />
+              <MetaRow label="Category" value={finding.category} mono />
+              <MetaRow label="Confidence" value={finding.confidence} mono className="bg-surface-2/40" />
+              <MetaRow label="Severity" value={SEVERITY_LABELS[finding.severity]} />
+              <MetaRow label="Line" value={finding.line_start != null ? String(finding.line_start) : "—"} mono className="bg-surface-2/40" />
             </div>
           </div>
         </div>
@@ -803,9 +990,16 @@ function MetaRow({
   className?: string;
 }) {
   return (
-    <div className={cn("flex items-center justify-between px-2 py-1.5", className)}>
-      <span className="text-on-surface-variant shrink-0 mr-2">{label}</span>
-      <span className={cn("text-on-surface truncate min-w-0 max-w-[200px] text-right", mono && "font-[JetBrains_Mono] text-xs", accent)} title={value}>
+    <div className={cn("flex items-center justify-between px-2.5 py-1.5", className)}>
+      <span className="text-muted-foreground shrink-0 mr-2">{label}</span>
+      <span
+        className={cn(
+          "text-foreground truncate min-w-0 max-w-[200px] text-right",
+          mono && "font-mono text-xs",
+          accent
+        )}
+        title={value}
+      >
         {value}
       </span>
     </div>
@@ -820,7 +1014,7 @@ function renderCode(line: string): React.ReactNode {
   let m: RegExpExecArray | null;
   while ((m = stringRegex.exec(line)) !== null) {
     if (m.index > last) parts.push(<span key={`s${last}`}>{line.slice(last, m.index)}</span>);
-    parts.push(<span key={`str${m.index}`} className="text-tertiary">{m[0]}</span>);
+    parts.push(<span key={`str${m.index}`} className="text-high">{m[0]}</span>);
     last = m.index + m[0].length;
   }
   parts.push(<span key="tail">{line.slice(last)}</span>);

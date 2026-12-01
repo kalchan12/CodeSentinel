@@ -3,16 +3,41 @@
 /* eslint-disable react-hooks/set-state-in-effect -- data loading on mount/refresh */
 
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
-import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import {
+  AlertTriangle,
+  ChevronRight,
+  Code2,
+  Eye,
+  Folder,
+  FolderOpen,
+  History,
+  Loader2,
+  Plus,
+  Radar,
+  Search,
+  Settings,
+  Trash2,
+  Zap,
+} from "lucide-react";
 import { toast } from "sonner";
 import type { Project, Scan } from "@codesentinel/shared";
 
-import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
 import { NewProjectDialog } from "@/components/new-project-dialog";
 import { NewScanDialog } from "@/components/new-scan-dialog";
 import { ProjectDetail } from "@/components/project-detail";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api, ApiError } from "@/lib/api";
 import { formatDate, SCAN_STATUS_LABELS, SCAN_STATUS_STYLES } from "@/lib/format";
@@ -136,9 +161,9 @@ function ProjectsAndScansHub() {
 
   if (projects === null) {
     return (
-      <div className="max-w-[1440px] mx-auto space-y-6">
+      <div className="mx-auto max-w-[1440px] space-y-6">
         <Skeleton className="h-16 w-full" />
-        <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
           <Skeleton className="h-64 w-full" />
           <Skeleton className="h-64 w-full" />
           <Skeleton className="h-64 w-full" />
@@ -148,86 +173,87 @@ function ProjectsAndScansHub() {
   }
 
   return (
-    <div className="max-w-[1440px] mx-auto space-y-6">
+    <div className="mx-auto max-w-[1440px] space-y-6">
       {/* Header with Title and Unified Actions */}
-      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-end gap-4 pb-4 border-b border-outline-variant/60">
+      <div className="flex flex-col items-start justify-between gap-4 border-b border-border pb-4 lg:flex-row lg:items-end">
         <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span
-              className="material-symbols-outlined text-primary text-[28px]"
-              style={{ fontVariationSettings: "'FILL' 1" }}
-            >
-              folder_open
-            </span>
-            <h2 className="text-[24px] leading-[32px] tracking-[-0.01em] font-semibold text-on-surface font-[Inter]">
-              Projects & Scans
+          <div className="mb-1 flex items-center gap-2">
+            <FolderOpen className="size-7 text-primary" aria-hidden="true" />
+            <h2 className="font-sans text-2xl font-semibold tracking-tight text-foreground">
+              Projects &amp; Scans
             </h2>
           </div>
-          <p className="text-on-surface-variant text-[13px] leading-[18px] font-[Inter]">
+          <p className="font-sans text-[13px] leading-[18px] text-muted-foreground">
             Manage source repositories, launch on-demand scans, and inspect security health in one unified workspace.
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <NewScanDialog
             trigger={
-              <button className="bg-surface-container hover:bg-surface-container-high text-on-surface border border-outline-variant font-semibold text-xs px-4 py-2.5 rounded-lg flex items-center gap-2 transition-all cursor-pointer">
-                <span className="material-symbols-outlined text-primary text-[18px]">radar</span>
+              <Button type="button" variant="outline" className="text-xs font-semibold">
+                <Radar className="size-4 text-primary" aria-hidden="true" />
                 Quick Scan
-              </button>
+              </Button>
             }
           />
           <NewProjectDialog
             onCreated={() => setRefreshKey((k) => k + 1)}
             trigger={
-              <button className="bg-primary hover:bg-primary/90 text-on-primary font-semibold text-xs px-4 py-2.5 rounded-lg flex items-center gap-2 transition-all cyber-glow cursor-pointer">
-                <span className="material-symbols-outlined text-[18px]">add</span>
+              <Button type="button" className="text-xs font-semibold cyber-glow">
+                <Plus className="size-4" aria-hidden="true" />
                 New Project
-              </button>
+              </Button>
             }
           />
         </div>
       </div>
 
       {/* Tabs & Search Controls */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-2 p-1 bg-surface-container-low border border-outline-variant rounded-xl w-fit">
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+        <div role="tablist" aria-label="Workspace view" className="flex w-fit items-center gap-1.5 rounded-xl border border-border bg-surface p-1">
           <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "projects"}
             onClick={() => setActiveTab("projects")}
             className={cn(
-              "px-4 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-2 cursor-pointer",
+              "flex cursor-pointer items-center gap-2 rounded-lg px-4 py-1.5 font-sans text-xs font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               activeTab === "projects"
-                ? "bg-primary text-on-primary shadow-sm"
-                : "text-on-surface-variant hover:text-on-surface hover:bg-surface-container"
+                ? "bg-primary text-primary-foreground shadow-sm"
+                : "text-muted-foreground hover:bg-elevated hover:text-foreground"
             )}
           >
-            <span className="material-symbols-outlined text-[16px]">folder</span>
+            <Folder className="size-4" aria-hidden="true" />
             Projects
             <span
               className={cn(
-                "px-1.5 py-0.5 rounded text-[10px] font-[JetBrains_Mono] font-bold",
-                activeTab === "projects" ? "bg-on-primary/20 text-on-primary" : "bg-surface-container text-on-surface-variant"
+                "rounded px-1.5 py-0.5 font-mono text-[10px] font-bold",
+                activeTab === "projects" ? "bg-primary-foreground/20 text-primary-foreground" : "bg-surface-2 text-muted-foreground"
               )}
             >
               {projects.length}
             </span>
           </button>
           <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "scans"}
             onClick={() => setActiveTab("scans")}
             className={cn(
-              "px-4 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-2 cursor-pointer",
+              "flex cursor-pointer items-center gap-2 rounded-lg px-4 py-1.5 font-sans text-xs font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               activeTab === "scans"
-                ? "bg-primary text-on-primary shadow-sm"
-                : "text-on-surface-variant hover:text-on-surface hover:bg-surface-container"
+                ? "bg-primary text-primary-foreground shadow-sm"
+                : "text-muted-foreground hover:bg-elevated hover:text-foreground"
             )}
           >
-            <span className="material-symbols-outlined text-[16px]">radar</span>
+            <Radar className="size-4" aria-hidden="true" />
             Scan History
             {allScans && (
               <span
                 className={cn(
-                  "px-1.5 py-0.5 rounded text-[10px] font-[JetBrains_Mono] font-bold",
-                  activeTab === "scans" ? "bg-on-primary/20 text-on-primary" : "bg-surface-container text-on-surface-variant"
+                  "rounded px-1.5 py-0.5 font-mono text-[10px] font-bold",
+                  activeTab === "scans" ? "bg-primary-foreground/20 text-primary-foreground" : "bg-surface-2 text-muted-foreground"
                 )}
               >
                 {allScans.length}
@@ -238,14 +264,16 @@ function ProjectsAndScansHub() {
 
         <div className="w-full sm:w-72">
           <div className="relative">
-            <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant text-[16px]">
-              search
-            </span>
+            <Search
+              className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={activeTab === "projects" ? "Filter projects..." : "Filter scans..."}
-              className="pl-9 h-9 bg-surface-container-low border-outline-variant text-xs text-on-surface placeholder:text-on-surface-variant/60"
+              aria-label={activeTab === "projects" ? "Filter projects" : "Filter scans"}
+              className="h-9 bg-surface pl-9 text-xs"
             />
           </div>
         </div>
@@ -253,19 +281,28 @@ function ProjectsAndScansHub() {
 
       {/* Projects Grid Tab */}
       {activeTab === "projects" && (
-        <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
-          {filteredProjects.map((project) => (
-            <ProjectCard
-              key={project.id}
-              project={project}
-              isScanning={startingProjectId === project.id}
-              onRunScan={() => handleQuickScan(project)}
-              onDelete={() => setRefreshKey((k) => k + 1)}
-            />
-          ))}
-          <AddProjectGhostCard onCreated={() => setRefreshKey((k) => k + 1)} />
-
-        </div>
+        <>
+          {projects.length > 0 && filteredProjects.length === 0 ? (
+            <div className="rounded-xl border border-border bg-surface p-10 text-center">
+              <p className="font-sans text-sm text-muted-foreground">
+                No projects match &ldquo;{search}&rdquo;.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
+              {filteredProjects.map((project) => (
+                <ProjectCard
+                  key={project.id}
+                  project={project}
+                  isScanning={startingProjectId === project.id}
+                  onRunScan={() => handleQuickScan(project)}
+                  onDelete={() => setRefreshKey((k) => k + 1)}
+                />
+              ))}
+              <AddProjectGhostCard onCreated={() => setRefreshKey((k) => k + 1)} />
+            </div>
+          )}
+        </>
       )}
 
       {/* Scans Timeline Tab */}
@@ -278,67 +315,69 @@ function ProjectsAndScansHub() {
               <Skeleton className="h-16 w-full" />
             </div>
           ) : filteredScans.length === 0 ? (
-            <div className="bg-surface-container-low border border-outline-variant rounded-xl p-12 text-center space-y-4">
-              <div className="w-14 h-14 rounded-full bg-surface-container-high flex items-center justify-center text-on-surface-variant mx-auto">
-                <span className="material-symbols-outlined text-[28px]">radar</span>
+            <div className="space-y-4 rounded-xl border border-border bg-surface p-12 text-center">
+              <div className="mx-auto flex size-14 items-center justify-center rounded-full bg-surface-2 text-muted-foreground">
+                <Radar className="size-7" aria-hidden="true" />
               </div>
-              <h3 className="text-lg font-semibold text-on-surface font-[Inter]">No Scans Recorded</h3>
-              <p className="text-xs text-on-surface-variant max-w-sm mx-auto font-[Inter]">
+              <h3 className="font-sans text-lg font-semibold text-foreground">No Scans Recorded</h3>
+              <p className="mx-auto max-w-sm font-sans text-xs text-muted-foreground">
                 Run your first security scan on one of your target projects to generate vulnerability reports.
               </p>
               {projects.length > 0 && (
-                <button
+                <Button
+                  type="button"
+                  size="sm"
                   onClick={() => handleQuickScan(projects[0])}
-                  className="bg-primary text-on-primary text-xs font-semibold px-4 py-2 rounded-lg inline-flex items-center gap-1.5 cyber-glow cursor-pointer"
+                  className="cyber-glow"
                 >
-                  <span className="material-symbols-outlined text-[16px]">bolt</span>
+                  <Zap className="size-4" aria-hidden="true" />
                   Scan {projects[0].name}
-                </button>
+                </Button>
               )}
             </div>
           ) : (
-            <div className="bg-surface-container-low border border-outline-variant rounded-xl overflow-hidden">
-              <div className="divide-y divide-outline-variant/50">
+            <div className="overflow-hidden rounded-xl border border-border bg-surface">
+              <div className="divide-y divide-border/60">
                 {filteredScans.map(({ scan, projectName, projectSource }) => {
                   const statusStyle =
                     SCAN_STATUS_STYLES[scan.status] ??
-                    "bg-surface-container text-on-surface-variant border-outline-variant";
+                    "bg-surface-2 text-muted-foreground border-border";
                   const statusLabel = SCAN_STATUS_LABELS[scan.status] ?? scan.status;
 
                   return (
                     <div
                       key={scan.id}
-                      className="p-4 hover:bg-surface-container/40 transition-colors flex flex-col md:flex-row md:items-center justify-between gap-4 group"
+                      className="group flex flex-col justify-between gap-4 p-4 transition-colors hover:bg-elevated/40 md:flex-row md:items-center"
                     >
-                      <div className="flex items-start gap-3.5 min-w-0">
-                        <div className="w-10 h-10 rounded-lg bg-surface-container-high border border-outline-variant flex items-center justify-center shrink-0 text-primary group-hover:border-primary/50 transition-colors">
-                          <span className="material-symbols-outlined text-[20px]">radar</span>
+                      <div className="flex min-w-0 items-start gap-3.5">
+                        <div className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-border bg-surface-2 text-primary transition-colors group-hover:border-primary/50">
+                          <Radar className="size-5" aria-hidden="true" />
                         </div>
                         <div className="min-w-0">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="font-semibold text-sm text-on-surface font-[Inter]">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-sans text-sm font-semibold text-foreground">
                               {projectName}
                             </span>
-                            <span className="text-xs text-on-surface-variant font-[JetBrains_Mono]">
+                            <span className="font-mono text-xs text-muted-foreground">
                               Scan #{scan.id}
                             </span>
                             <span
                               className={cn(
-                                "px-2 py-0.5 rounded text-[10px] font-bold font-[JetBrains_Mono] uppercase border",
+                                "rounded border px-2 py-0.5 font-mono text-[10px] font-bold uppercase",
                                 statusStyle
                               )}
                             >
                               {statusLabel}
                             </span>
                           </div>
-                          <div className="flex items-center gap-3 text-xs text-on-surface-variant mt-1 font-[JetBrains_Mono]">
+                          <div className="mt-1 flex flex-wrap items-center gap-2 font-mono text-xs text-muted-foreground">
                             <span className="capitalize">{projectSource}</span>
                             <span>•</span>
                             <span>{formatDate(scan.started_at || scan.created_at)}</span>
                             {scan.findings_count !== undefined && (
                               <>
                                 <span>•</span>
-                                <span className={cn(scan.findings_count > 0 ? "text-error" : "text-secondary")}>
+                                <span className={cn(scan.findings_count > 0 ? "text-critical" : "text-success")}>
                                   {scan.findings_count} {scan.findings_count === 1 ? "finding" : "findings"}
                                 </span>
                               </>
@@ -347,14 +386,13 @@ function ProjectsAndScansHub() {
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-2 self-end md:self-auto shrink-0">
-                        <Link
-                          href={`/scan?scan=${scan.id}`}
-                          className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-surface-container border border-outline-variant text-on-surface hover:border-primary hover:text-primary transition-all flex items-center gap-1.5 cursor-pointer"
-                        >
-                          <span className="material-symbols-outlined text-[16px]">visibility</span>
-                          {scan.status === "completed" ? "Inspect Findings" : "View Live Progress"}
-                        </Link>
+                      <div className="flex shrink-0 items-center gap-2 self-end md:self-auto">
+                        <Button asChild variant="outline" size="sm" className="text-xs font-semibold hover:border-primary hover:text-primary">
+                          <Link href={`/scan?scan=${scan.id}`}>
+                            <Eye className="size-4" aria-hidden="true" />
+                            {scan.status === "completed" ? "Inspect Findings" : "View Live Progress"}
+                          </Link>
+                        </Button>
                       </div>
                     </div>
                   );
@@ -380,160 +418,218 @@ function ProjectCard({
   onDelete?: () => void;
 }) {
   const router = useRouter();
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const score = project.last_scan_score !== null ? Math.round(project.last_scan_score) : "—";
   const findingsCount = project.last_scan_findings_count ?? 0;
+  const SourceIcon = project.source_type === "github" ? Code2 : FolderOpen;
+
+  async function handleConfirmDelete() {
+    setDeleting(true);
+    try {
+      await api.deleteProject(project.id);
+      toast.success(`Project "${project.name}" deleted permanently`);
+      setConfirmOpen(false);
+      onDelete?.();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to delete project");
+    } finally {
+      setDeleting(false);
+    }
+  }
 
   return (
-    <div
-      onClick={() => router.push(`?project=${project.id}`)}
-      className="bg-surface-container-low border border-outline-variant rounded-xl p-5 tech-shadow hover:border-primary/50 transition-all group cursor-pointer relative overflow-hidden flex flex-col justify-between"
-    >
-      <div className="absolute top-0 right-0 w-32 h-32 bg-primary/10 blur-2xl rounded-full -mr-16 -mt-16 group-hover:bg-primary/20 transition-all" />
-
-      <div>
-        {/* Card Header */}
-        <div className="flex justify-between items-start mb-3 relative z-10">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-lg bg-surface-container-high flex items-center justify-center border border-outline-variant text-primary shrink-0 group-hover:border-primary/50 transition-colors">
-              <span className="material-symbols-outlined text-[20px]">account_balance_wallet</span>
-            </div>
-            <div className="min-w-0">
-              <h3 className="text-[16px] leading-[22px] font-semibold text-on-background group-hover:text-primary transition-colors font-[Inter] truncate">
-                {project.name}
-              </h3>
-              <p className="text-on-surface-variant text-[12px] leading-[16px] font-[Inter] truncate max-w-[200px]">
-                {project.repo_url ?? `local: ${project.local_path}`}
-              </p>
-            </div>
-          </div>
-
-          <span className="text-[10px] font-bold font-[JetBrains_Mono] uppercase px-2 py-0.5 rounded border border-outline-variant bg-surface-container text-on-surface-variant shrink-0">
-            {project.source_type === "github" ? "GitHub" : "Local"}
-          </span>
-        </div>
-
-        {/* Metrics Box */}
-        <div className="grid grid-cols-2 gap-2 mb-4 relative z-10">
-          <div className="bg-background/80 border border-outline-variant rounded-lg p-2.5">
-            <span className="text-on-surface-variant text-[10px] font-bold font-[JetBrains_Mono] uppercase block mb-1">
-              Security Score
-            </span>
-            <div className="flex items-center gap-1">
-              <span
-                className={cn(
-                  "text-[15px] font-bold font-[JetBrains_Mono]",
-                  typeof project.last_scan_score === "number" && project.last_scan_score >= 85
-                    ? "text-secondary"
-                    : typeof project.last_scan_score === "number"
-                    ? "text-tertiary"
-                    : "text-on-surface-variant"
-                )}
-              >
-                {score}
-              </span>
-              <span className="text-[10px] text-on-surface-variant font-[JetBrains_Mono]">/100</span>
-            </div>
-          </div>
-
-          <div className="bg-background/80 border border-outline-variant rounded-lg p-2.5">
-            <span className="text-on-surface-variant text-[10px] font-bold font-[JetBrains_Mono] uppercase block mb-1">
-              Issues
-            </span>
-            <div className="flex items-center gap-1">
-              <span
-                className={cn(
-                  "text-[15px] font-bold font-[JetBrains_Mono]",
-                  findingsCount > 0 ? "text-error" : "text-secondary"
-                )}
-              >
-                {project.last_scan_status ? findingsCount : "—"}
-              </span>
-              <span className="text-[10px] text-on-surface-variant font-[JetBrains_Mono]">total</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Status indicator */}
-        <div className="flex items-center justify-between text-xs text-on-surface-variant mb-4 font-[JetBrains_Mono]">
-          <div className="flex items-center gap-1.5">
-            <span className="material-symbols-outlined text-[14px]">history</span>
-            <span className="text-[11px]">
-              Last scan:{" "}
-              {project.last_scan_status ? (
-                <span className="text-on-surface font-semibold capitalize">{project.last_scan_status}</span>
-              ) : (
-                "Never"
-              )}
-            </span>
-          </div>
-        </div>
-      </div>
-
-      {/* Action Buttons: 1-Click Scan vs View Details */}
+    <>
       <div
-        className="pt-3 border-t border-outline-variant/60 flex items-center justify-between gap-2 relative z-10"
-        onClick={(e) => e.stopPropagation()}
+        onClick={() => router.push(`?project=${project.id}`)}
+        className="group relative flex cursor-pointer flex-col justify-between overflow-hidden rounded-xl border border-border bg-surface p-5 tech-shadow transition-all hover:border-primary/50"
       >
-        <button
-          type="button"
-          disabled={isScanning}
-          onClick={onRunScan}
-          className="bg-primary hover:bg-primary/90 text-on-primary font-semibold text-xs px-3.5 py-1.5 rounded-lg flex items-center gap-1.5 transition-all cyber-glow disabled:opacity-50 cursor-pointer shadow-sm"
-        >
-          {isScanning ? (
-            <>
-              <span className="material-symbols-outlined text-[14px] animate-spin">progress_activity</span>
-              <span>Scanning…</span>
-            </>
-          ) : (
-            <>
-              <span className="material-symbols-outlined text-[15px]">bolt</span>
-              <span>Run Scan</span>
-            </>
-          )}
-        </button>
+        <div className="pointer-events-none absolute right-0 top-0 -mr-16 -mt-16 size-32 rounded-full bg-primary/10 blur-2xl transition-all group-hover:bg-primary/20" />
 
-        <div className="flex items-center gap-2">
-          {project.last_scan_id && (
+        <div>
+          {/* Card Header */}
+          <div className="relative z-10 mb-3 flex items-start justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-border bg-surface-2 text-primary transition-colors group-hover:border-primary/50">
+                <SourceIcon className="size-5" aria-hidden="true" />
+              </div>
+              <div className="min-w-0">
+                <Link
+                  href={`?project=${project.id}`}
+                  onClick={(e) => e.stopPropagation()}
+                  className="block truncate font-sans text-base font-semibold text-foreground transition-colors hover:text-primary group-hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  {project.name}
+                </Link>
+                <p className="max-w-[200px] truncate font-mono text-xs text-muted-foreground">
+                  {project.repo_url ?? `local: ${project.local_path}`}
+                </p>
+              </div>
+            </div>
+
+            <Badge variant="outline" className="shrink-0 px-2 py-0.5 font-mono text-[10px] uppercase text-muted-foreground">
+              {project.source_type === "github" ? "GitHub" : "Local"}
+            </Badge>
+          </div>
+
+          {/* Metrics Box */}
+          <div className="relative z-10 mb-4 grid grid-cols-2 gap-2">
+            <div className="rounded-lg border border-border bg-background/80 p-2.5">
+              <span className="mb-1 block font-mono text-[10px] font-bold uppercase text-muted-foreground">
+                Security Score
+              </span>
+              <div className="flex items-center gap-1">
+                <span
+                  className={cn(
+                    "font-mono text-[15px] font-bold",
+                    typeof project.last_scan_score === "number" && project.last_scan_score >= 85
+                      ? "text-success"
+                      : typeof project.last_scan_score === "number"
+                      ? "text-high"
+                      : "text-muted-foreground"
+                  )}
+                >
+                  {score}
+                </span>
+                <span className="font-mono text-[10px] text-muted-foreground">/100</span>
+              </div>
+            </div>
+
+            <div className="rounded-lg border border-border bg-background/80 p-2.5">
+              <span className="mb-1 block font-mono text-[10px] font-bold uppercase text-muted-foreground">
+                Issues
+              </span>
+              <div className="flex items-center gap-1">
+                <span
+                  className={cn(
+                    "font-mono text-[15px] font-bold",
+                    findingsCount > 0 ? "text-critical" : "text-success"
+                  )}
+                >
+                  {project.last_scan_status ? findingsCount : "—"}
+                </span>
+                <span className="font-mono text-[10px] text-muted-foreground">total</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Status indicator */}
+          <div className="mb-4 flex items-center justify-between font-mono text-xs text-muted-foreground">
+            <div className="flex items-center gap-1.5">
+              <History className="size-3.5" aria-hidden="true" />
+              <span className="text-[11px]">
+                Last scan:{" "}
+                {project.last_scan_status ? (
+                  <span className="font-semibold capitalize text-foreground">{project.last_scan_status}</span>
+                ) : (
+                  "Never"
+                )}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Action Buttons */}
+        <div
+          className="relative z-10 flex items-center justify-between gap-2 border-t border-border pt-3"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <Button
+            type="button"
+            size="sm"
+            disabled={isScanning}
+            onClick={onRunScan}
+            className="h-8 gap-1.5 px-3.5 text-xs font-semibold cyber-glow"
+          >
+            {isScanning ? (
+              <>
+                <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+                <span>Scanning…</span>
+              </>
+            ) : (
+              <>
+                <Zap className="size-3.5" aria-hidden="true" />
+                <span>Run Scan</span>
+              </>
+            )}
+          </Button>
+
+          <div className="flex items-center gap-1.5">
+            {project.last_scan_id && (
+              <Link
+                href={`/scan?scan=${project.last_scan_id}`}
+                className="flex items-center gap-0.5 rounded px-1.5 py-1 font-sans text-xs font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <span>Findings</span>
+                <ChevronRight className="size-3.5" aria-hidden="true" />
+              </Link>
+            )}
             <Link
-              href={`/scan?scan=${project.last_scan_id}`}
-              className="text-xs font-semibold text-primary hover:underline flex items-center gap-0.5"
+              href={`?project=${project.id}`}
+              className="rounded p-1.5 text-muted-foreground transition-colors hover:bg-elevated hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              title="Project Details & Settings"
+              aria-label={`Inspect ${project.name} details`}
             >
-              <span>Findings</span>
-              <span className="material-symbols-outlined text-[14px]">chevron_right</span>
+              <Settings className="size-4" aria-hidden="true" />
             </Link>
-          )}
-          <button
-            type="button"
-            onClick={() => router.push(`?project=${project.id}`)}
-            className="text-xs text-on-surface-variant hover:text-on-surface p-1 rounded hover:bg-surface-container"
-            title="Project Details & Settings"
-          >
-            <span className="material-symbols-outlined text-[18px]">settings</span>
-          </button>
-          <button
-            type="button"
-            onClick={async () => {
-              if (!window.confirm(`Permanently delete project "${project.name}" and all its scans and findings?`)) return;
-              try {
-                await api.deleteProject(project.id);
-                toast.success(`Project "${project.name}" deleted permanently`);
-                onDelete?.();
-              } catch (err) {
-                toast.error(err instanceof Error ? err.message : "Failed to delete project");
-              }
-            }}
-            className="text-xs text-on-surface-variant hover:text-error p-1 rounded hover:bg-surface-container transition-colors cursor-pointer"
-            title="Permanently Delete Project"
-          >
-            <span className="material-symbols-outlined text-[18px]">delete</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => setConfirmOpen(true)}
+              className="cursor-pointer rounded p-1.5 text-muted-foreground transition-colors hover:bg-critical/10 hover:text-critical focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              title="Permanently Delete Project"
+              aria-label={`Delete project ${project.name}`}
+            >
+              <Trash2 className="size-4" aria-hidden="true" />
+            </button>
+          </div>
         </div>
       </div>
-    </div>
+
+      {/* Delete Project Confirmation Dialog */}
+      <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-foreground">
+              <AlertTriangle className="size-5 text-critical" aria-hidden="true" />
+              Delete Project
+            </DialogTitle>
+            <DialogDescription>
+              Permanently delete project <span className="font-semibold text-foreground">{project.name}</span> and all its scans and findings? This action cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 pt-4">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setConfirmOpen(false)}
+              disabled={deleting}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={handleConfirmDelete}
+              disabled={deleting}
+            >
+              {deleting ? (
+                <>
+                  <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                  Deleting…
+                </>
+              ) : (
+                <>
+                  <Trash2 className="size-4" aria-hidden="true" />
+                  Delete Permanently
+                </>
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
-
 
 function AddProjectGhostCard({ onCreated }: { onCreated: () => void }) {
   return (
@@ -542,15 +638,15 @@ function AddProjectGhostCard({ onCreated }: { onCreated: () => void }) {
       trigger={
         <button
           type="button"
-          className="border-2 border-dashed border-outline-variant rounded-xl p-5 flex flex-col items-center justify-center text-center hover:border-primary hover:bg-primary/5 transition-all cursor-pointer min-h-[240px] group w-full outline-none focus:border-primary"
+          className="group flex min-h-[240px] w-full cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-border p-5 text-center transition-all hover:border-primary hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <div className="w-12 h-12 rounded-full bg-surface-container-high flex items-center justify-center mb-3 text-on-surface-variant group-hover:text-primary group-hover:bg-primary/10 transition-colors">
-            <span className="material-symbols-outlined text-[24px]">add</span>
+          <div className="mb-3 flex size-12 items-center justify-center rounded-full bg-surface-2 text-muted-foreground transition-colors group-hover:bg-primary/10 group-hover:text-primary">
+            <Plus className="size-6" aria-hidden="true" />
           </div>
-          <h3 className="text-[16px] leading-[22px] font-semibold text-on-surface mb-1 font-[Inter] group-hover:text-primary transition-colors">
+          <h3 className="mb-1 font-sans text-base font-semibold text-foreground transition-colors group-hover:text-primary">
             New Project
           </h3>
-          <p className="text-on-surface-variant text-[12px] leading-[16px] font-[Inter] max-w-[200px]">
+          <p className="max-w-[200px] font-sans text-xs text-muted-foreground">
             Connect local workspace or git repository to start scanning.
           </p>
         </button>

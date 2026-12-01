@@ -27,13 +27,6 @@ export const metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`${inter.variable} ${jetbrains.variable} dark`}>
-      <head>
-        {/* Phase 2b TODO: remove external Material Symbols stylesheet once all pages migrate to offline lucide-react icons */}
-        <link
-          href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap"
-          rel="stylesheet"
-        />
-      </head>
       <body className="min-h-screen bg-background text-foreground font-sans antialiased">
         <AppShell>{children}</AppShell>
         <Toaster

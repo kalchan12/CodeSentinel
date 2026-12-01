@@ -2,9 +2,12 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { open as openDialog } from "@tauri-apps/plugin-dialog";
+import { Code2, Folder, FolderOpen, Loader2, Plus, Zap } from "lucide-react";
 import { toast } from "sonner";
 import type { SourceType } from "@codesentinel/shared";
 
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -17,13 +20,12 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { api, ApiError } from "@/lib/api";
-import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { isTauri } from "@/lib/tauri";
 import { cn } from "@/lib/utils";
 
-const SOURCE_OPTIONS: { value: SourceType; label: string; hint: string; icon: string }[] = [
-  { value: "local", label: "Local Project", hint: "Absolute path to a directory on this machine", icon: "folder_open" },
-  { value: "github", label: "GitHub Repository", hint: "Cloned to a managed workspace (over HTTPS)", icon: "code" },
+const SOURCE_OPTIONS: { value: SourceType; label: string; hint: string }[] = [
+  { value: "local", label: "Local Project", hint: "Absolute path to a directory on this machine" },
+  { value: "github", label: "GitHub Repository", hint: "Cloned to a managed workspace (over HTTPS)" },
 ];
 
 export function NewProjectDialog({
@@ -83,17 +85,19 @@ export function NewProjectDialog({
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         {trigger ?? (
-          <button className="bg-primary hover:bg-primary/90 text-on-primary font-semibold text-sm px-4 py-2 rounded-lg flex items-center gap-2 transition-all cyber-glow cursor-pointer">
-            <span className="material-symbols-outlined text-[18px]">add</span>
+          <Button type="button" size="sm" className="cyber-glow">
+            <Plus className="size-4" aria-hidden="true" />
             Add Project
-          </button>
+          </Button>
         )}
       </DialogTrigger>
       <DialogContent>
         <form onSubmit={handleSubmit} className="flex flex-col gap-5">
           <DialogHeader>
-            <DialogTitle className="text-xl font-bold text-on-surface font-[Inter] break-words">New Project</DialogTitle>
-            <DialogDescription className="text-sm text-on-surface-variant font-[Inter] mt-1 break-words">
+            <DialogTitle className="font-sans text-xl font-bold text-foreground break-words">
+              New Project
+            </DialogTitle>
+            <DialogDescription className="mt-1 font-sans text-sm text-muted-foreground break-words">
               Local-first: source code is analyzed securely on your machine.
             </DialogDescription>
           </DialogHeader>
@@ -101,56 +105,53 @@ export function NewProjectDialog({
           <div className="flex flex-col gap-4">
             {/* Project Name */}
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="name" className="text-[11px] font-bold text-on-surface-variant font-[JetBrains_Mono] uppercase tracking-[0.08em]">
-                Project Name <span className="text-error">*</span>
+              <Label
+                htmlFor="name"
+                className="font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-muted-foreground"
+              >
+                Project Name <span className="text-critical">*</span>
               </Label>
-              <div className="overflow-hidden rounded-lg">
-                <Input
-                  id="name"
-                  required
-                  placeholder="e.g. payments-api"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="w-full bg-background border border-outline-variant px-3.5 py-2 text-sm text-on-background placeholder:text-on-surface-variant/60 focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-all"
-                />
-              </div>
+              <Input
+                id="name"
+                required
+                placeholder="e.g. payments-api"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                className="bg-background"
+              />
             </div>
 
             {/* Source Type Selector */}
             <div className="flex flex-col gap-1.5">
-              <Label className="text-[11px] font-bold text-on-surface-variant font-[JetBrains_Mono] uppercase tracking-[0.08em]">
+              <Label className="font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
                 Source Type
               </Label>
               <div className="grid grid-cols-2 gap-3">
                 {SOURCE_OPTIONS.map((option) => {
                   const isSelected = sourceType === option.value;
+                  const OptionIcon = option.value === "local" ? FolderOpen : Code2;
                   return (
                     <button
                       key={option.value}
                       type="button"
                       onClick={() => setSourceType(option.value)}
                       className={cn(
-                        "rounded-lg border p-3 text-left transition-all cursor-pointer flex flex-col justify-between gap-1",
+                        "flex cursor-pointer flex-col justify-between gap-1 rounded-lg border p-3 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                         isSelected
-                          ? "border-primary bg-primary/10 shadow-[0_0_12px_rgba(208,188,255,0.12)] ring-1 ring-primary"
-                          : "border-outline-variant bg-surface-container/60 hover:bg-surface-container hover:border-outline"
+                          ? "border-primary bg-primary/10 ring-1 ring-primary"
+                          : "border-border bg-surface-2/60 hover:border-outline hover:bg-surface-2"
                       )}
                     >
                       <div className="flex items-center gap-2">
-                        <span
-                          className={cn(
-                            "material-symbols-outlined text-[18px]",
-                            isSelected ? "text-primary" : "text-on-surface-variant"
-                          )}
-                          style={{ fontVariationSettings: isSelected ? "'FILL' 1" : "'FILL' 0" }}
-                        >
-                          {option.icon}
-                        </span>
-                        <span className={cn("text-xs font-semibold", isSelected ? "text-primary" : "text-on-surface")}>
+                        <OptionIcon
+                          className={cn("size-4 shrink-0", isSelected ? "text-primary" : "text-muted-foreground")}
+                          aria-hidden="true"
+                        />
+                        <span className={cn("font-sans text-xs font-semibold", isSelected ? "text-primary" : "text-foreground")}>
                           {option.label}
                         </span>
                       </div>
-                      <span className="text-[11px] leading-tight text-on-surface-variant line-clamp-2">
+                      <span className="line-clamp-2 font-sans text-[11px] leading-tight text-muted-foreground">
                         {option.hint}
                       </span>
                     </button>
@@ -161,23 +162,26 @@ export function NewProjectDialog({
 
             {/* Path or URL */}
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="path-or-url" className="text-[11px] font-bold text-on-surface-variant font-[JetBrains_Mono] uppercase tracking-[0.08em]">
-                {sourceType === "local" ? "Local Directory Path" : "GitHub Repository URL"} <span className="text-error">*</span>
+              <Label
+                htmlFor="path-or-url"
+                className="font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-muted-foreground"
+              >
+                {sourceType === "local" ? "Local Directory Path" : "GitHub Repository URL"}{" "}
+                <span className="text-critical">*</span>
               </Label>
               <div className="flex gap-2">
-                <div className="flex-1 overflow-hidden rounded-lg">
-                  <Input
-                    id="path-or-url"
-                    required
-                    placeholder={sourceType === "local" ? "/home/user/projects/my-app" : "https://github.com/organization/repo"}
-                    value={pathOrUrl}
-                    onChange={(e) => setPathOrUrl(e.target.value)}
-                    className="w-full bg-background border border-outline-variant px-3.5 py-2 text-sm text-on-background placeholder:text-on-surface-variant/60 focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-all font-[JetBrains_Mono]"
-                  />
-                </div>
+                <Input
+                  id="path-or-url"
+                  required
+                  placeholder={sourceType === "local" ? "/home/user/projects/my-app" : "https://github.com/organization/repo"}
+                  value={pathOrUrl}
+                  onChange={(e) => setPathOrUrl(e.target.value)}
+                  className="flex-1 bg-background font-mono"
+                />
                 {sourceType === "local" && (
-                  <button
+                  <Button
                     type="button"
+                    variant="outline"
                     onClick={async () => {
                       if (!isTauri()) {
                         toast.info(
@@ -199,74 +203,82 @@ export function NewProjectDialog({
                         console.error("Failed to open dialog", err);
                       }
                     }}
-                    className="px-3 py-2 bg-surface-container border border-outline-variant rounded-lg text-xs font-semibold hover:bg-surface-container-high transition-colors text-on-surface flex items-center shrink-0 cursor-pointer"
+                    className="shrink-0 text-xs"
                   >
-                    <span className="material-symbols-outlined text-[16px] mr-1">folder</span>
+                    <Folder className="size-4" aria-hidden="true" />
                     Browse
-                  </button>
+                  </Button>
                 )}
               </div>
               {sourceType === "local" && (
-                <span className="text-[11px] text-on-surface-variant font-[JetBrains_Mono]">
-                  Tip: specify an absolute directory path on your machine (e.g. <span className="text-outline">/home/user/project</span>)
+                <span className="font-mono text-[11px] text-muted-foreground">
+                  Tip: specify an absolute directory path on your machine (e.g.{" "}
+                  <span className="text-foreground/80">/home/user/project</span>)
                 </span>
               )}
             </div>
 
             {/* Description */}
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="description" className="text-[11px] font-bold text-on-surface-variant font-[JetBrains_Mono] uppercase tracking-[0.08em]">
-                Description <span className="text-on-surface-variant/50 normal-case font-normal">(optional)</span>
+              <Label
+                htmlFor="description"
+                className="font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-muted-foreground"
+              >
+                Description <span className="font-sans font-normal normal-case text-muted-foreground/70">(optional)</span>
               </Label>
-              <div className="overflow-hidden rounded-lg">
-                <Input
-                  id="description"
-                  placeholder="Brief description of this target..."
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  className="w-full bg-background border border-outline-variant px-3.5 py-2 text-sm text-on-background placeholder:text-on-surface-variant/60 focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-all"
-                />
-              </div>
+              <Input
+                id="description"
+                placeholder="Brief description of this target..."
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                className="bg-background"
+              />
             </div>
 
             {/* Auto-start scan toggle */}
-            <div className="flex items-center gap-2.5 p-3 bg-primary/5 border border-primary/20 rounded-lg">
+            <div className="flex items-center gap-2.5 rounded-lg border border-primary/20 bg-primary/5 p-3">
               <input
                 type="checkbox"
                 id="autoScan"
                 checked={autoScan}
                 onChange={(e) => setAutoScan(e.target.checked)}
-                className="h-4 w-4 rounded border-outline-variant text-primary focus:ring-primary accent-primary cursor-pointer"
+                className="size-4 cursor-pointer rounded border-border accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               />
-              <label htmlFor="autoScan" className="text-xs text-on-surface font-medium cursor-pointer flex items-center gap-1.5 select-none">
-                <span className="material-symbols-outlined text-primary text-[16px]">bolt</span>
+              <label
+                htmlFor="autoScan"
+                className="flex cursor-pointer select-none items-center gap-1.5 font-sans text-xs font-medium text-foreground"
+              >
+                <Zap className="size-4 text-primary" aria-hidden="true" />
                 Start security scan immediately after adding
               </label>
             </div>
           </div>
 
-          <DialogFooter className="mt-2 flex items-center justify-end gap-3 border-t border-outline-variant/60 pt-4">
-            <button
+          <DialogFooter className="mt-2 flex items-center justify-end gap-3 border-t border-border pt-4">
+            <Button
               type="button"
+              variant="outline"
+              size="sm"
               onClick={() => setOpen(false)}
-              className="bg-transparent border border-outline-variant text-on-surface font-semibold text-xs px-4 py-2 rounded-lg hover:bg-surface-container transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              className="shrink-0 whitespace-nowrap"
             >
               Cancel
-            </button>
-            <button
+            </Button>
+            <Button
               type="submit"
+              size="sm"
               disabled={submitting}
-              className="bg-primary text-on-primary font-semibold text-xs px-5 py-2 rounded-lg hover:bg-primary/90 transition-all cyber-glow disabled:opacity-50 cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              className="shrink-0 whitespace-nowrap cyber-glow"
             >
               {submitting ? (
                 <>
-                  <span className="material-symbols-outlined text-sm animate-spin">progress_activity</span>
+                  <Loader2 className="size-4 animate-spin" aria-hidden="true" />
                   <span>Creating…</span>
                 </>
               ) : (
                 "Create Project"
               )}
-            </button>
+            </Button>
           </DialogFooter>
         </form>
       </DialogContent>

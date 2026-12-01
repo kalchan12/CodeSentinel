@@ -6,12 +6,37 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import type { Finding, Project } from "@codesentinel/shared";
+import type { Confidence, Finding, Project, Severity } from "@codesentinel/shared";
+import {
+  AlertTriangle,
+  ArrowLeftRight,
+  Brain,
+  ChevronRight,
+  Copy,
+  Folder,
+  GitBranch,
+  KeyRound,
+  Lock,
+  RefreshCw,
+  Search,
+  Shield,
+  ShieldAlert,
+  SlidersHorizontal,
+  Sparkles,
+  Terminal,
+  type LucideIcon,
+} from "lucide-react";
 
+import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { SeverityBadge } from "@/components/ui/severity-badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+  DifferentialComparisonView,
+  type ComparisonData,
+} from "@/components/scan/differential-comparison-view";
 import { api } from "@/lib/api";
 import { openTerminal } from "@/lib/terminal-state";
-import { DifferentialComparisonView } from "@/components/scan/differential-comparison-view";
 import { cn } from "@/lib/utils";
 
 export interface AIInsightItem {
@@ -27,26 +52,43 @@ export interface AIInsightItem {
   tokenCost: number;
 }
 
-const SEVERITY_CHIPS: Record<string, string> = {
-  critical: "bg-error/15 text-error border-error/30",
-  high: "bg-tertiary/15 text-tertiary border-tertiary/30",
-  medium: "bg-secondary/15 text-secondary border-secondary/30",
-  low: "bg-outline/15 text-on-surface-variant border-outline/30",
+type AIStatusData = Awaited<ReturnType<typeof api.getAIStatus>>;
+
+const CATEGORY_ICONS: Record<string, LucideIcon> = {
+  vulnerability: ShieldAlert,
+  architecture: GitBranch,
+  secret: KeyRound,
+  refactor: Sparkles,
+  configuration: SlidersHorizontal,
 };
 
-const CATEGORY_ICONS: Record<string, string> = {
-  vulnerability: "shield_with_heart",
-  architecture: "account_tree",
-  secret: "key",
-  refactor: "auto_fix_high",
-  configuration: "tune",
-};
+function mapFindingCategory(cat: string): AIInsightItem["category"] {
+  if (cat === "secrets") return "secret";
+  if (cat === "configuration") return "configuration";
+  if (cat === "code_quality") return "refactor";
+  if (cat === "repository") return "architecture";
+  return "vulnerability";
+}
+
+function mapFindingSeverity(sev: Severity): AIInsightItem["severity"] {
+  if (sev === "critical" || sev === "high" || sev === "medium" || sev === "low") {
+    return sev;
+  }
+  return "low";
+}
+
+function mapFindingConfidence(conf: Confidence): AIInsightItem["confidence"] {
+  if (conf === "high" || conf === "medium" || conf === "low") {
+    return conf;
+  }
+  return "medium";
+}
 
 export default function AIAnalysisPage() {
   const router = useRouter();
   const [projects, setProjects] = useState<Project[]>([]);
   const [selectedProjectId, setSelectedProjectId] = useState<number | null>(null);
-  const [aiStatus, setAiStatus] = useState<any>(null);
+  const [aiStatus, setAiStatus] = useState<AIStatusData | null>(null);
   const [provider, setProvider] = useState<"opencode" | "agy">("agy");
   const [model, setModel] = useState<string>("default");
   const [insights, setInsights] = useState<AIInsightItem[] | null>(null);
@@ -54,7 +96,7 @@ export default function AIAnalysisPage() {
   const [analyzing, setAnalyzing] = useState(false);
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [activeTab, setActiveTab] = useState<"insights" | "benchmark">("insights");
-  const [comparison, setComparison] = useState<any>(null);
+  const [comparison, setComparison] = useState<ComparisonData | null>(null);
 
   const loadStatus = useCallback(async () => {
     try {
@@ -66,10 +108,9 @@ export default function AIAnalysisPage() {
         setProvider("opencode");
       }
     } catch {
-      // ignore
+      // ignore when backend is unreachable
     }
   }, []);
-
 
   const load = useCallback(async () => {
     try {
@@ -88,7 +129,7 @@ export default function AIAnalysisPage() {
           const aiScan = scans.find((s) => s.correlation?.scan_type === "ai");
           if (aiScan) {
             const comp = await api.getScanComparison(aiScan.id);
-            setComparison(comp);
+            setComparison(comp as ComparisonData);
           } else {
             setComparison(null);
           }
@@ -100,20 +141,28 @@ export default function AIAnalysisPage() {
       if (targetProject && targetProject.last_scan_id != null) {
         const page = await api.getFindings(targetProject.last_scan_id, {});
         const aiFindings = page.items.filter(
-          (f) => f.analyzer === "opencode" || f.analyzer === "agy" || f.metadata?.ai_summary || f.remediation
+          (f) =>
+            f.analyzer === "opencode" ||
+            f.analyzer === "agy" ||
+            Boolean(f.metadata?.ai_summary) ||
+            Boolean(f.remediation)
         );
         if (aiFindings.length > 0) {
           const mapped: AIInsightItem[] = aiFindings.map((f: Finding, i: number) => ({
             id: f.id || `ai-${i}`,
-            category: (f.category as any) || "vulnerability",
+            category: mapFindingCategory(f.category),
             title: f.title || "Untitled AI Finding",
-            severity: (f.severity as any) || "medium",
-            confidence: (f.confidence as any) || "high",
+            severity: mapFindingSeverity(f.severity),
+            confidence: mapFindingConfidence(f.confidence),
             summary: f.description || "No description provided.",
             affectedFiles: [f.file].filter(Boolean),
-            rootCause: (f.metadata?.root_cause as string) || `Identified by ${f.analyzer} analysis engine.`,
+            rootCause:
+              (typeof f.metadata?.root_cause === "string" ? f.metadata.root_cause : null) ||
+              `Identified by ${f.analyzer} analysis engine.`,
             remediationSnippet:
-              (f.metadata?.remediation_example as string) ||
+              (typeof f.metadata?.remediation_example === "string"
+                ? f.metadata.remediation_example
+                : null) ||
               f.remediation ||
               "// Validate and sanitize user input before passing to execution sinks.",
             tokenCost: 280,
@@ -156,12 +205,11 @@ export default function AIAnalysisPage() {
   };
 
   const availableModels: string[] =
-    aiStatus?.[provider]?.models ||
-    (provider === "agy"
-      ? ["default", "gemini-2.5-pro", "gemini-2.5-flash"]
-      : ["anthropic/claude-3-7-sonnet", "openai/gpt-4o", "ollama/qwen2.5-coder"]);
-
-  const selectedProject = projects.find((p) => p.id === selectedProjectId);
+    aiStatus?.[provider]?.models && (aiStatus[provider].models?.length ?? 0) > 0
+      ? aiStatus[provider].models!
+      : provider === "agy"
+        ? ["default", "gemini-2.5-pro", "gemini-2.5-flash"]
+        : ["anthropic/claude-3-7-sonnet", "openai/gpt-4o", "ollama/qwen2.5-coder"];
 
   const handleRunAIReview = async () => {
     if (!selectedProjectId) {
@@ -175,9 +223,7 @@ export default function AIAnalysisPage() {
         provider,
         model: model !== "default" ? model : undefined,
       });
-      toast.success(
-        `AI Scan #${scan.id} queued! Redirecting to live scan dashboard...`
-      );
+      toast.success(`AI Scan #${scan.id} queued! Redirecting to live scan dashboard...`);
       router.push(`/scan?scan=${scan.id}`);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "AI Scan failed to execute");
@@ -204,15 +250,15 @@ export default function AIAnalysisPage() {
   return (
     <div className="max-w-[1440px] mx-auto space-y-4">
       {/* Streamlined Header */}
-      <header className="flex flex-col md:flex-row justify-between items-start md:items-center gap-3 pb-3 border-b border-outline-variant">
+      <header className="flex flex-col md:flex-row justify-between items-start md:items-center gap-3 pb-3 border-b border-border">
         <div>
           <div className="flex items-center gap-2">
-            <span className="material-symbols-outlined text-primary text-[24px]">psychology</span>
-            <h1 className="text-lg font-bold text-on-surface font-[Inter]">
+            <Brain className="h-6 w-6 text-primary shrink-0" aria-hidden="true" />
+            <h1 className="text-lg font-bold text-foreground font-sans">
               AI Security Analysis
             </h1>
           </div>
-          <p className="text-xs text-on-surface-variant font-[Inter] mt-0.5">
+          <p className="text-xs text-muted-foreground font-sans mt-0.5">
             Local deep reasoning & automated patch generation powered by CLI agents.
           </p>
         </div>
@@ -220,30 +266,39 @@ export default function AIAnalysisPage() {
         {/* Compact Controls Toolbar */}
         <div className="flex flex-wrap items-center gap-2">
           {/* Project Selector */}
-          <div className="flex items-center gap-1.5 bg-surface-container border border-outline-variant rounded px-2.5 py-1 text-xs">
-            <span className="material-symbols-outlined text-on-surface-variant text-[15px]">folder</span>
-            <select
-              value={selectedProjectId || ""}
-              onChange={(e) => setSelectedProjectId(Number(e.target.value))}
-              className="bg-transparent text-xs font-[JetBrains_Mono] text-on-surface focus:outline-none cursor-pointer"
-            >
-              {projects.map((p) => (
-                <option key={p.id} value={p.id} className="bg-surface-container text-on-surface">
-                  {p.name}
-                </option>
-              ))}
-            </select>
-          </div>
+          {projects.length > 0 && (
+            <div className="w-48">
+              <Select
+                value={selectedProjectId !== null ? String(selectedProjectId) : ""}
+                onValueChange={(val) => setSelectedProjectId(Number(val))}
+              >
+                <SelectTrigger className="bg-surface-2 border-border text-xs font-mono h-8" aria-label="Select project">
+                  <span className="flex items-center gap-1.5 truncate">
+                    <Folder className="h-3.5 w-3.5 text-muted-foreground shrink-0" aria-hidden="true" />
+                    <SelectValue placeholder="Project" />
+                  </span>
+                </SelectTrigger>
+                <SelectContent className="text-xs font-mono">
+                  {projects.map((p) => (
+                    <SelectItem key={p.id} value={String(p.id)}>
+                      {p.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
 
           {/* Provider Toggle */}
-          <div className="flex bg-surface-container rounded p-0.5 border border-outline-variant text-xs font-[JetBrains_Mono]">
+          <div className="flex bg-surface-2 rounded-md p-0.5 border border-border text-xs font-mono">
             <button
+              type="button"
               onClick={() => handleSelectProvider("opencode")}
               className={cn(
-                "px-2.5 py-1 rounded transition-colors flex items-center gap-1 cursor-pointer",
+                "px-2.5 py-1 rounded transition-colors flex items-center gap-1.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 provider === "opencode"
-                  ? "bg-primary text-on-primary font-bold shadow-xs"
-                  : "text-on-surface-variant hover:text-on-surface"
+                  ? "bg-primary text-primary-foreground font-bold shadow-xs"
+                  : "text-muted-foreground hover:text-foreground"
               )}
             >
               <span>OpenCode</span>
@@ -252,12 +307,13 @@ export default function AIAnalysisPage() {
               )}
             </button>
             <button
+              type="button"
               onClick={() => handleSelectProvider("agy")}
               className={cn(
-                "px-2.5 py-1 rounded transition-colors flex items-center gap-1 cursor-pointer",
+                "px-2.5 py-1 rounded transition-colors flex items-center gap-1.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 provider === "agy"
-                  ? "bg-primary text-on-primary font-bold shadow-xs"
-                  : "text-on-surface-variant hover:text-on-surface"
+                  ? "bg-primary text-primary-foreground font-bold shadow-xs"
+                  : "text-muted-foreground hover:text-foreground"
               )}
             >
               <span>Antigravity</span>
@@ -268,111 +324,128 @@ export default function AIAnalysisPage() {
           </div>
 
           {/* Model Selector */}
-          <div className="flex items-center gap-1.5 bg-surface-container rounded-lg px-2.5 py-1.5 border border-outline-variant text-xs font-[JetBrains_Mono]">
-            <span className="material-symbols-outlined text-[14px] text-on-surface-variant">tune</span>
-            <span className="text-[11px] text-on-surface-variant uppercase font-semibold">Model:</span>
-            <select
-              value={model}
-              onChange={(e) => setModel(e.target.value)}
-              className="bg-transparent text-xs font-[JetBrains_Mono] text-on-surface focus:outline-none cursor-pointer"
-            >
-              {availableModels.map((m) => (
-                <option key={m} value={m} className="bg-surface-container-high text-on-surface">
-                  {m}
-                </option>
-              ))}
-            </select>
+          <div className="w-48">
+            <Select value={model} onValueChange={setModel}>
+              <SelectTrigger className="bg-surface-2 border-border text-xs font-mono h-8" aria-label="Select AI model">
+                <span className="flex items-center gap-1.5 truncate">
+                  <SlidersHorizontal className="h-3.5 w-3.5 text-muted-foreground shrink-0" aria-hidden="true" />
+                  <SelectValue placeholder="Model" />
+                </span>
+              </SelectTrigger>
+              <SelectContent className="text-xs font-mono">
+                {availableModels.map((m) => (
+                  <SelectItem key={m} value={m}>
+                    {m}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
 
           {/* Interactive Terminal */}
-          <button
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
             onClick={() => handleLaunchTerminal()}
-            className="bg-surface-container hover:bg-surface-container-high border border-outline-variant hover:border-primary text-on-surface px-3 py-1.5 rounded text-xs font-[JetBrains_Mono] flex items-center gap-1.5 transition-colors cursor-pointer"
+            className="h-8 text-xs font-mono hover:border-primary"
             title="Launch live interactive terminal session inside CodeSentinel"
           >
-            <span className="material-symbols-outlined text-[15px] text-primary">terminal</span>
+            <Terminal className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
             Terminal
-          </button>
+          </Button>
 
           {/* Run AI Scan */}
-          <button
+          <Button
+            type="button"
+            size="sm"
             onClick={handleRunAIReview}
             disabled={analyzing}
-            className="bg-primary text-on-primary px-3.5 py-1.5 rounded text-xs font-[JetBrains_Mono] font-semibold hover:bg-primary/90 transition-all flex items-center gap-1.5 shadow-sm disabled:opacity-60 cursor-pointer"
+            className="h-8 text-xs font-mono"
           >
-            <span className="material-symbols-outlined text-[15px]">
-              {analyzing ? "sync" : "security"}
-            </span>
+            {analyzing ? (
+              <RefreshCw className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+            ) : (
+              <Shield className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
             {analyzing ? "Auditing..." : "Run AI Audit"}
-          </button>
+          </Button>
         </div>
       </header>
 
       {/* Warning banner if OpenCode selected but no credentials configured */}
       {provider === "opencode" && activeProviderStatus?.available && !activeProviderStatus?.authenticated && (
-        <div className="bg-amber-500/10 border border-amber-500/30 rounded-lg p-md flex flex-col sm:flex-row items-start sm:items-center justify-between gap-md text-on-surface tech-shadow">
+        <div className="bg-medium/10 border border-medium/30 rounded-lg p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-foreground tech-shadow">
           <div className="flex items-start gap-3">
-            <span className="material-symbols-outlined text-amber-400 text-2xl shrink-0 mt-0.5">warning</span>
+            <AlertTriangle className="h-6 w-6 text-medium shrink-0 mt-0.5" aria-hidden="true" />
             <div>
-              <p className="text-xs font-bold font-[Inter] text-amber-300">
+              <p className="text-xs font-bold font-sans text-medium">
                 OpenCode CLI is not authenticated
               </p>
-              <p className="text-[11px] text-on-surface-variant font-[Inter] mt-0.5 max-w-2xl">
+              <p className="text-[11px] text-muted-foreground font-sans mt-0.5 max-w-2xl">
                 OpenCode has 0 API keys configured in ~/.local/share/opencode/auth.json. Automated headless runs will fail. Run interactive login or switch to Google Antigravity CLI.
               </p>
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0">
-            <button
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
               onClick={() => openTerminal({ cmd: "opencode-auth", projectId: selectedProjectId ?? undefined })}
-              className="px-3 py-1.5 rounded bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-200 text-xs font-[JetBrains_Mono] font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
+              className="h-8 bg-medium/15 hover:bg-medium/25 border-medium/40 text-medium hover:text-medium text-xs font-mono"
             >
-              <span className="material-symbols-outlined text-[14px]">terminal</span>
+              <Terminal className="h-3.5 w-3.5" aria-hidden="true" />
               Run `opencode auth`
-            </button>
-            <button
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
               onClick={() => handleSelectProvider("agy")}
-              className="px-3 py-1.5 rounded bg-primary/20 hover:bg-primary/30 border border-primary/40 text-primary text-xs font-[JetBrains_Mono] font-semibold transition-colors cursor-pointer"
+              className="h-8 bg-primary/15 hover:bg-primary/25 border-primary/40 text-primary hover:text-primary text-xs font-mono"
             >
               Switch to Antigravity
-            </button>
+            </Button>
           </div>
         </div>
       )}
 
       {/* Tabs & Status Bar */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 border-b border-outline-variant pb-2">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 border-b border-border pb-2">
         {/* Navigation Tabs */}
         <div className="flex items-center gap-2">
           <button
+            type="button"
             onClick={() => setActiveTab("insights")}
             className={cn(
-              "px-3 py-1 text-xs font-[JetBrains_Mono] font-semibold rounded transition-colors flex items-center gap-1.5 cursor-pointer",
+              "px-3 py-1 text-xs font-mono font-semibold rounded transition-colors flex items-center gap-1.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               activeTab === "insights"
                 ? "bg-primary/20 text-primary border border-primary/40"
-                : "text-on-surface-variant hover:text-on-surface"
+                : "text-muted-foreground hover:text-foreground"
             )}
           >
-            <span className="material-symbols-outlined text-[15px]">psychology</span>
+            <Brain className="h-3.5 w-3.5" aria-hidden="true" />
             AI Findings & Patches
-            <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-primary/20 text-primary border border-primary/30">
+            <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-primary/20 text-primary border border-primary/30">
               {insights.length}
             </span>
           </button>
 
           {comparison && (
             <button
+              type="button"
               onClick={() => setActiveTab("benchmark")}
               className={cn(
-                "px-3 py-1 text-xs font-[JetBrains_Mono] font-semibold rounded transition-colors flex items-center gap-1.5 cursor-pointer",
+                "px-3 py-1 text-xs font-mono font-semibold rounded transition-colors flex items-center gap-1.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 activeTab === "benchmark"
                   ? "bg-secondary/20 text-secondary border border-secondary/40"
-                  : "text-on-surface-variant hover:text-on-surface"
+                  : "text-muted-foreground hover:text-foreground"
               )}
             >
-              <span className="material-symbols-outlined text-[15px]">compare_arrows</span>
+              <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden="true" />
               Differential Benchmark
-              <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-secondary/20 text-secondary border border-secondary/30">
+              <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-secondary/20 text-secondary border border-secondary/30">
                 AI vs Static
               </span>
             </button>
@@ -380,13 +453,20 @@ export default function AIAnalysisPage() {
         </div>
 
         {/* Engine Status & Execution Pill */}
-        <div className="flex items-center gap-2 text-[11px] font-[JetBrains_Mono] text-on-surface-variant">
-          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-surface-container border border-outline-variant">
-            <span className={cn("w-1.5 h-1.5 rounded-full", activeProviderStatus?.available ? "bg-secondary" : "bg-error")} />
-            {activeProviderStatus?.available ? `${provider === "opencode" ? "OpenCode" : "Antigravity"} Ready` : "CLI Not Found"}
+        <div className="flex items-center gap-2 text-[11px] font-mono text-muted-foreground">
+          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-surface-2 border border-border">
+            <span
+              className={cn(
+                "w-1.5 h-1.5 rounded-full",
+                activeProviderStatus?.available ? "bg-success" : "bg-critical"
+              )}
+            />
+            {activeProviderStatus?.available
+              ? `${provider === "opencode" ? "OpenCode" : "Antigravity"} Ready`
+              : "CLI Not Found"}
           </span>
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-surface-container border border-outline-variant">
-            <span className="material-symbols-outlined text-[13px] text-tertiary">lock</span>
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-surface-2 border border-border">
+            <Lock className="h-3 w-3 text-high" aria-hidden="true" />
             Local Execution
           </span>
         </div>
@@ -398,27 +478,33 @@ export default function AIAnalysisPage() {
           {/* Category Filter Pills & Count */}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap gap-1">
-              {["all", "vulnerability", "architecture", "secret", "refactor"].map((cat) => {
-                const count = cat === "all" ? insights.length : insights.filter((i) => i.category === cat).length;
-                if (cat !== "all" && count === 0) return null;
-                return (
-                  <button
-                    key={cat}
-                    onClick={() => setCategoryFilter(cat)}
-                    className={cn(
-                      "px-2.5 py-0.5 rounded text-[11px] font-[JetBrains_Mono] uppercase transition-colors border cursor-pointer",
-                      categoryFilter === cat
-                        ? "bg-primary/20 text-primary border-primary/50 font-bold"
-                        : "bg-surface-container text-on-surface-variant border-outline-variant hover:text-on-surface hover:bg-surface-container-high"
-                    )}
-                  >
-                    {cat}
-                    <span className="ml-1 opacity-70">({count})</span>
-                  </button>
-                );
-              })}
+              {["all", "vulnerability", "architecture", "secret", "refactor", "configuration"].map(
+                (cat) => {
+                  const count =
+                    cat === "all"
+                      ? insights.length
+                      : insights.filter((i) => i.category === cat).length;
+                  if (cat !== "all" && count === 0) return null;
+                  return (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setCategoryFilter(cat)}
+                      className={cn(
+                        "px-2.5 py-0.5 rounded text-[11px] font-mono uppercase transition-colors border cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        categoryFilter === cat
+                          ? "bg-primary/20 text-primary border-primary/50 font-bold"
+                          : "bg-surface-2 text-muted-foreground border-border hover:text-foreground hover:bg-elevated"
+                      )}
+                    >
+                      {cat}
+                      <span className="ml-1 opacity-70">({count})</span>
+                    </button>
+                  );
+                }
+              )}
             </div>
-            <span className="text-[11px] text-on-surface-variant font-[JetBrains_Mono]">
+            <span className="text-[11px] text-muted-foreground font-mono">
               Showing {filtered.length} of {insights.length}
             </span>
           </div>
@@ -428,69 +514,73 @@ export default function AIAnalysisPage() {
             {/* Finding List */}
             <div className="lg:col-span-7 space-y-2">
               {filtered.length === 0 ? (
-                <div className="bg-surface-container-low border border-outline-variant rounded-lg p-8 text-center space-y-2">
-                  <span className="material-symbols-outlined text-primary text-3xl">psychology</span>
-                  <h3 className="text-sm font-semibold text-on-surface font-[Inter]">No AI Insights Found</h3>
-                  <p className="text-xs text-on-surface-variant font-[Inter] max-w-sm mx-auto">
+                <div className="bg-surface border border-border rounded-lg p-8 text-center space-y-2">
+                  <Brain className="h-8 w-8 text-primary mx-auto" aria-hidden="true" />
+                  <h3 className="text-sm font-semibold text-foreground font-sans">
+                    No AI Insights Found
+                  </h3>
+                  <p className="text-xs text-muted-foreground font-sans max-w-sm mx-auto">
                     Execute an automated AI security scan or launch an interactive terminal session to assess this repository.
                   </p>
-                  <button
+                  <Button
+                    type="button"
+                    size="sm"
                     onClick={handleRunAIReview}
                     disabled={analyzing}
-                    className="mt-2 px-3 py-1.5 bg-primary text-on-primary rounded text-xs font-[JetBrains_Mono] font-semibold hover:bg-primary/90 transition-all inline-flex items-center gap-1.5 shadow-sm cursor-pointer"
+                    className="mt-2 font-mono text-xs"
                   >
-                    <span className="material-symbols-outlined text-sm">security</span>
+                    <Shield className="h-3.5 w-3.5" aria-hidden="true" />
                     Run AI Audit
-                  </button>
+                  </Button>
                 </div>
               ) : (
                 filtered.map((ins) => {
                   const isSelected = selectedInsight?.id === ins.id;
+                  const CategoryIcon = CATEGORY_ICONS[ins.category] ?? Brain;
                   return (
                     <div
                       key={ins.id}
+                      role="button"
+                      tabIndex={0}
                       onClick={() => setSelectedInsight(ins)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          setSelectedInsight(ins);
+                        }
+                      }}
                       className={cn(
-                        "p-3 rounded-lg border transition-all cursor-pointer bg-surface-container-low hover:border-primary/50",
+                        "p-3 rounded-lg border transition-all cursor-pointer bg-surface hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                         isSelected
-                          ? "border-primary bg-surface-container-high border-l-4 border-l-primary shadow-xs"
-                          : "border-outline-variant"
+                          ? "border-primary bg-elevated border-l-4 border-l-primary shadow-xs"
+                          : "border-border"
                       )}
                     >
                       <div className="flex items-center justify-between gap-2 mb-1">
                         <div className="flex items-center gap-1.5 min-w-0">
-                          <span className="material-symbols-outlined text-primary text-[16px] shrink-0">
-                            {CATEGORY_ICONS[ins.category] ?? "psychology"}
-                          </span>
-                          <span className="text-xs font-bold text-on-surface font-[Inter] truncate">
+                          <CategoryIcon className="h-4 w-4 text-primary shrink-0" aria-hidden="true" />
+                          <span className="text-xs font-bold text-foreground font-sans truncate">
                             {ins.title}
                           </span>
                         </div>
-                        <span
-                          className={cn(
-                            "px-2 py-0.5 rounded text-[10px] font-bold border uppercase font-[JetBrains_Mono] shrink-0",
-                            SEVERITY_CHIPS[ins.severity]
-                          )}
-                        >
-                          {ins.severity}
-                        </span>
+                        <SeverityBadge severity={ins.severity} size="sm" uppercase />
                       </div>
 
-                      <p className="text-xs text-on-surface-variant line-clamp-1 font-[Inter] mb-1.5">
+                      <p className="text-xs text-muted-foreground line-clamp-1 font-sans mb-1.5">
                         {ins.summary}
                       </p>
 
-                      <div className="flex items-center justify-between text-[11px] font-[JetBrains_Mono] text-outline">
+                      <div className="flex items-center justify-between text-[11px] font-mono text-muted-foreground">
                         <span className="truncate max-w-[320px]">
                           {ins.affectedFiles.join(", ") || "General Codebase"}
                         </span>
                         <span
                           className={cn(
                             "text-xs flex items-center gap-0.5 shrink-0",
-                            isSelected ? "text-primary font-semibold" : "text-on-surface-variant"
+                            isSelected ? "text-primary font-semibold" : "text-muted-foreground"
                           )}
                         >
-                          Inspect <span className="material-symbols-outlined text-[14px]">chevron_right</span>
+                          Inspect <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
                         </span>
                       </div>
                     </div>
@@ -502,54 +592,48 @@ export default function AIAnalysisPage() {
             {/* Inspector Panel */}
             <div className="lg:col-span-5">
               {selectedInsight ? (
-                <div className="bg-surface-container-low border border-outline-variant rounded-lg p-3.5 space-y-3 sticky top-20 shadow-sm">
+                <div className="bg-surface border border-border rounded-lg p-3.5 space-y-3 sticky top-20 shadow-sm">
                   {/* Header & Meta */}
-                  <div className="border-b border-outline-variant pb-2">
+                  <div className="border-b border-border pb-2">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[10px] font-bold text-on-surface-variant font-[JetBrains_Mono] uppercase tracking-wider">
-                        {selectedInsight.category} • {selectedInsight.confidence} confidence
+                      <span className="text-[10px] font-bold text-muted-foreground font-mono uppercase tracking-wider">
+                        {selectedInsight.category} · {selectedInsight.confidence} confidence
                       </span>
-                      <span
-                        className={cn(
-                          "px-2 py-0.5 rounded text-[10px] font-bold border uppercase font-[JetBrains_Mono]",
-                          SEVERITY_CHIPS[selectedInsight.severity]
-                        )}
-                      >
-                        {selectedInsight.severity}
-                      </span>
+                      <SeverityBadge severity={selectedInsight.severity} size="sm" uppercase />
                     </div>
-                    <h3 className="text-sm font-bold text-on-surface font-[Inter] mt-1">
+                    <h3 className="text-sm font-bold text-foreground font-sans mt-1">
                       {selectedInsight.title}
                     </h3>
                   </div>
 
                   {/* Root Cause Diagnosis */}
-                  <div className="bg-background p-2.5 rounded border border-outline-variant/60 space-y-1">
-                    <span className="text-[10px] font-bold text-secondary font-[JetBrains_Mono] uppercase flex items-center gap-1">
-                      <span className="material-symbols-outlined text-[13px]">troubleshoot</span>
+                  <div className="bg-background p-2.5 rounded border border-border space-y-1">
+                    <span className="text-[10px] font-bold text-secondary font-mono uppercase flex items-center gap-1">
+                      <Search className="h-3 w-3" aria-hidden="true" />
                       Root Cause Diagnosis
                     </span>
-                    <p className="text-xs leading-[17px] text-on-surface font-[Inter]">
+                    <p className="text-xs leading-[17px] text-foreground font-sans">
                       {selectedInsight.rootCause}
                     </p>
                   </div>
 
                   {/* Remediation Snippet */}
                   <div className="space-y-1">
-                    <div className="flex justify-between items-center text-[10px] font-bold text-on-surface-variant font-[JetBrains_Mono] uppercase">
+                    <div className="flex justify-between items-center text-[10px] font-bold text-muted-foreground font-mono uppercase">
                       <span>Suggested Code Patch</span>
                       <button
+                        type="button"
                         onClick={() => {
                           navigator.clipboard.writeText(selectedInsight.remediationSnippet);
                           toast.success("Copied patch diff to clipboard");
                         }}
-                        className="text-primary hover:underline flex items-center gap-1 cursor-pointer"
+                        className="text-primary hover:underline flex items-center gap-1 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded px-1"
                       >
-                        <span className="material-symbols-outlined text-[13px]">content_copy</span>
+                        <Copy className="h-3 w-3" aria-hidden="true" />
                         Copy
                       </button>
                     </div>
-                    <div className="bg-background border border-outline-variant rounded p-2 overflow-x-auto text-[11px] font-[JetBrains_Mono] text-on-surface max-h-52">
+                    <div className="bg-background border border-border rounded p-2 overflow-x-auto text-[11px] font-mono text-foreground max-h-52">
                       <pre className="m-0 leading-[17px]">
                         <code>
                           {selectedInsight.remediationSnippet.split("\n").map((line, i) => (
@@ -557,8 +641,8 @@ export default function AIAnalysisPage() {
                               key={i}
                               className={cn(
                                 "block",
-                                line.startsWith("-") && "bg-error/15 text-error px-1 rounded",
-                                line.startsWith("+") && "bg-secondary/15 text-secondary px-1 rounded"
+                                line.startsWith("-") && "bg-critical/15 text-critical px-1 rounded",
+                                line.startsWith("+") && "bg-success/15 text-success px-1 rounded"
                               )}
                             >
                               {line}
@@ -570,14 +654,14 @@ export default function AIAnalysisPage() {
                   </div>
 
                   {/* Affected Files */}
-                  <div className="text-[11px] font-[JetBrains_Mono] space-y-1">
-                    <span className="text-on-surface-variant uppercase font-bold text-[10px] block">
+                  <div className="text-[11px] font-mono space-y-1">
+                    <span className="text-muted-foreground uppercase font-bold text-[10px] block">
                       Targeted Files
                     </span>
                     {selectedInsight.affectedFiles.map((file) => (
                       <div
                         key={file}
-                        className="px-2 py-1 bg-surface-container rounded border border-outline-variant/40 text-on-surface flex items-center justify-between text-xs"
+                        className="px-2 py-1 bg-surface-2 rounded border border-border text-foreground flex items-center justify-between text-xs"
                       >
                         <span className="truncate">{file}</span>
                         <Link
@@ -591,8 +675,10 @@ export default function AIAnalysisPage() {
                   </div>
 
                   {/* 1-Click Fix Button */}
-                  <div className="pt-2 border-t border-outline-variant">
-                    <button
+                  <div className="pt-2 border-t border-border">
+                    <Button
+                      type="button"
+                      size="sm"
                       onClick={() =>
                         handleLaunchTerminal(
                           `Fix security vulnerability "${selectedInsight.title}" in ${selectedInsight.affectedFiles.join(
@@ -600,15 +686,15 @@ export default function AIAnalysisPage() {
                           )}`
                         )
                       }
-                      className="w-full py-2 bg-primary text-on-primary rounded text-xs font-[JetBrains_Mono] font-semibold hover:bg-primary/90 transition-all flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
+                      className="w-full font-mono text-xs"
                     >
-                      <span className="material-symbols-outlined text-[15px]">terminal</span>
+                      <Terminal className="h-3.5 w-3.5" aria-hidden="true" />
                       Fix in {provider === "opencode" ? "OpenCode" : "Antigravity"}
-                    </button>
+                    </Button>
                   </div>
                 </div>
               ) : (
-                <div className="bg-surface-container-low border border-outline-variant rounded-lg p-6 text-center text-xs text-on-surface-variant">
+                <div className="bg-surface border border-border rounded-lg p-6 text-center text-xs text-muted-foreground">
                   Select a finding to inspect diagnosis and patch diff.
                 </div>
               )}

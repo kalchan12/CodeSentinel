@@ -1,5 +1,7 @@
 import type {
+  Finding,
   FindingsPage,
+  FindingStatus,
   Project,
   ProjectCreate,
   RiskAssessment,
@@ -45,6 +47,62 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return (await response.json()) as T;
 }
 
+export interface ScanComparisonItem {
+  id: string;
+  title: string;
+  severity: string;
+  category: string;
+  file: string;
+  line_start?: number | null;
+  description: string;
+  remediation?: string;
+  analyzer?: string;
+  badge?: string;
+}
+
+export interface ScanComparisonResponse {
+  static_scan_id?: number | null;
+  ai_scan_id?: number | null;
+  metrics: {
+    total_static: number;
+    total_ai: number;
+    corroborated_count: number;
+    ai_only_count: number;
+    static_only_count: number;
+    overlap_percentage: number;
+    ai_discovery_percentage: number;
+  };
+  executive_summary: string;
+  corroborated: Array<{
+    static: ScanComparisonItem;
+    ai: ScanComparisonItem;
+    agreement: string;
+    file: string;
+    line?: number | null;
+  }>;
+  ai_only: ScanComparisonItem[];
+  static_only: ScanComparisonItem[];
+}
+
+export interface ReportSummaryResponse {
+  projectName: string;
+  scanId: number;
+  generatedAt: string;
+  overallScore: number;
+  grade: string;
+  totalFindings: number;
+  criticalCount: number;
+  highCount: number;
+  mediumCount: number;
+  lowCount: number;
+  compliance: Array<{
+    framework: string;
+    score: number;
+    status: "compliant" | "warning" | "failing";
+    violations: number;
+  }>;
+}
+
 export const api = {
   health: () => request<{ status: string; database: string }>("/health"),
 
@@ -85,6 +143,11 @@ export const api = {
     const query = params.toString();
     return request<FindingsPage>(`/findings${query ? `?${query}` : ""}`);
   },
+  updateFindingStatus: (findingId: string, status: FindingStatus) =>
+    request<Finding>(`/findings/${encodeURIComponent(findingId)}`, {
+      method: "PATCH",
+      body: JSON.stringify({ status }),
+    }),
   getAssessment: (scanId: number) => request<RiskAssessment>(`/scans/${scanId}/assessment`),
   getAnalyzers: () =>
     request<{ name: string; description: string; enabled: boolean; status: string }[]>("/analyzers"),
@@ -114,54 +177,13 @@ export const api = {
     }),
 
   getScanComparison: (scanId: number) =>
-    request<{
-      static_scan_id?: number | null;
-      ai_scan_id?: number | null;
-      metrics: {
-        total_static: number;
-        total_ai: number;
-        corroborated_count: number;
-        ai_only_count: number;
-        static_only_count: number;
-        overlap_percentage: number;
-        ai_discovery_percentage: number;
-      };
-      executive_summary: string;
-      corroborated: Array<{
-        static: any;
-        ai: any;
-        agreement: string;
-        file: string;
-        line?: number | null;
-      }>;
-      ai_only: any[];
-      static_only: any[];
-    }>(`/scans/${scanId}/comparison`),
+    request<ScanComparisonResponse>(`/scans/${scanId}/comparison`),
   compareScans: (projectId: number, staticScanId: number, aiScanId: number) =>
-    request<{
-      static_scan_id?: number | null;
-      ai_scan_id?: number | null;
-      metrics: {
-        total_static: number;
-        total_ai: number;
-        corroborated_count: number;
-        ai_only_count: number;
-        static_only_count: number;
-        overlap_percentage: number;
-        ai_discovery_percentage: number;
-      };
-      executive_summary: string;
-      corroborated: Array<{
-        static: any;
-        ai: any;
-        agreement: string;
-        file: string;
-        line?: number | null;
-      }>;
-      ai_only: any[];
-      static_only: any[];
-    }>(`/projects/${projectId}/scan-comparison?static_scan_id=${staticScanId}&ai_scan_id=${aiScanId}`),
-  getReportSummary: (scanId: number) => request<any>(`/reports/${scanId}/summary`),
+    request<ScanComparisonResponse>(
+      `/projects/${projectId}/scan-comparison?static_scan_id=${staticScanId}&ai_scan_id=${aiScanId}`
+    ),
+  getReportSummary: (scanId: number) =>
+    request<ReportSummaryResponse>(`/reports/${scanId}/summary`),
   downloadReportPdf: async (scanId: number, filename?: string) => {
     const res = await fetch(`${API_BASE}/reports/${scanId}/export/pdf`);
     if (!res.ok) {
