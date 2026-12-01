@@ -8,11 +8,12 @@ from __future__ import annotations
 
 import logging
 from datetime import UTC, datetime
+from uuid import UUID
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models.enums import ScanStatus
+from app.models.enums import FindingStatus, ScanStatus
 from app.models.finding import Finding as FindingModel
 from app.models.risk_assessment import RiskAssessment
 from app.models.scan import Scan
@@ -159,6 +160,7 @@ def persist_results(db: Session, scan_id: int, result: OrchestrationResult) -> N
                 severity=finding.severity.value,
                 severity_rank=finding.severity.rank,
                 confidence=finding.confidence.value,
+                status=FindingStatus.OPEN.value,
                 title=finding.title,
                 description=finding.description,
                 file=finding.file,
@@ -214,12 +216,15 @@ def list_findings(
     severity: str | None = None,
     category: str | None = None,
     limit: int = 500,
+    status: str | None = None,
 ) -> tuple[list[FindingRead], int]:
     stmt = select(FindingModel).where(FindingModel.scan_id == scan_id)
     if severity:
         stmt = stmt.where(FindingModel.severity == severity)
     if category:
         stmt = stmt.where(FindingModel.category == category)
+    if status:
+        stmt = stmt.where(FindingModel.status == status)
     total = len(db.scalars(stmt).all())
     rows = db.scalars(
         stmt.order_by(FindingModel.severity_rank.desc(), FindingModel.id).limit(limit)
@@ -235,6 +240,7 @@ def list_all_findings(
     category: str | None = None,
     search: str | None = None,
     limit: int = 500,
+    status: str | None = None,
 ) -> tuple[list[FindingRead], int]:
     stmt = select(FindingModel)
     if scan_id is not None:
@@ -245,6 +251,8 @@ def list_all_findings(
         stmt = stmt.where(FindingModel.severity == severity)
     if category:
         stmt = stmt.where(FindingModel.category == category)
+    if status:
+        stmt = stmt.where(FindingModel.status == status)
     if search:
         pattern = f"%{search}%"
         stmt = stmt.where(
@@ -258,6 +266,18 @@ def list_all_findings(
         stmt.order_by(FindingModel.severity_rank.desc(), FindingModel.id.desc()).limit(limit)
     ).all()
     return [FindingRead.from_model(row) for row in rows], total
+
+
+def update_finding_status(
+    db: Session, finding_id: UUID, new_status: FindingStatus
+) -> FindingRead | None:
+    finding = db.get(FindingModel, finding_id)
+    if finding is None:
+        return None
+    finding.status = new_status.value
+    db.commit()
+    db.refresh(finding)
+    return FindingRead.from_model(finding)
 
 
 def get_assessment(db: Session, scan_id: int) -> RiskAssessmentRead | None:

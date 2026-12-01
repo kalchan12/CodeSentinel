@@ -10,6 +10,7 @@ from sqlalchemy import JSON, DateTime, Float, ForeignKey, Integer, String, Text,
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
+from app.models.enums import FindingStatus
 
 
 class Finding(Base):
@@ -25,6 +26,13 @@ class Finding(Base):
     severity_rank: Mapped[int] = mapped_column(Integer, default=0)
     #: Confidence value
     confidence: Mapped[str] = mapped_column(String(16))
+    #: FindingStatus value
+    status: Mapped[str] = mapped_column(
+        String(32),
+        default=FindingStatus.OPEN.value,
+        server_default=FindingStatus.OPEN.value,
+        index=True,
+    )
     title: Mapped[str] = mapped_column(String(512))
     description: Mapped[str] = mapped_column(Text, default="")
     file: Mapped[str] = mapped_column(Text, default="", index=True)

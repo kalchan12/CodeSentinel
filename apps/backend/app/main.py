@@ -21,10 +21,29 @@ logging.basicConfig(
 )
 
 
+def _ensure_sqlite_migrations() -> None:
+    """Apply safe additive column migrations for existing local SQLite databases."""
+    if not settings.database_url.startswith("sqlite"):
+        return
+    with engine.begin() as conn:
+        cols = [
+            row[1]
+            for row in conn.exec_driver_sql("PRAGMA table_info(findings)").fetchall()
+        ]
+        if cols and "status" not in cols:
+            conn.exec_driver_sql(
+                "ALTER TABLE findings ADD COLUMN status VARCHAR(32) NOT NULL DEFAULT 'open'"
+            )
+            conn.exec_driver_sql(
+                "CREATE INDEX IF NOT EXISTS ix_findings_status ON findings (status)"
+            )
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Ensure tables exist for local SQLite
     Base.metadata.create_all(bind=engine)
+    _ensure_sqlite_migrations()
     yield
 
 

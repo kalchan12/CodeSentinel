@@ -7,9 +7,6 @@ rejected with a clear API error before any scan is scheduled.
 
 from __future__ import annotations
 
-from pathlib import Path
-from urllib.parse import urlparse
-
 from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
@@ -17,6 +14,8 @@ from sqlalchemy.orm import Session, selectinload
 from app.models.enums import SourceKind
 from app.models.project import Project
 from app.schemas.project import ProjectCreate, ProjectRead
+from engine.core.errors import SourceNotFoundError, UnsupportedSourceError
+from engine.core.source import validate_local_path, validate_repo_url
 
 
 def create_project(db: Session, payload: ProjectCreate) -> Project:
@@ -39,30 +38,23 @@ def create_project(db: Session, payload: ProjectCreate) -> Project:
 
 
 def _validate_local_path(path: str) -> None:
-    if "\n" in path or "\r" in path or "\0" in path:
-        raise HTTPException(status_code=422, detail="invalid characters in path")
-    resolved = Path(path).expanduser().resolve()
-    if not resolved.exists():
+    try:
+        validate_local_path(path)
+    except (UnsupportedSourceError, SourceNotFoundError) as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=f"local path does not exist: {path}",
-        )
-    if not resolved.is_dir():
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=f"local path is not a directory: {path}",
-        )
+            detail=str(exc),
+        ) from exc
 
 
 def _validate_repo_url(url: str) -> None:
-    if "\n" in url or "\r" in url or "\0" in url or " " in url:
-        raise HTTPException(status_code=422, detail="invalid characters in url")
-    parsed = urlparse(url.strip())
-    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+    try:
+        validate_repo_url(url)
+    except UnsupportedSourceError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=f"repo_url must be an http(s) URL, got: {url}",
-        )
+            detail=str(exc),
+        ) from exc
 
 
 def list_projects(db: Session) -> list[ProjectRead]:

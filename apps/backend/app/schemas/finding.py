@@ -8,6 +8,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
 
+from app.models.enums import FindingStatus
 from app.models.finding import Finding
 
 
@@ -20,6 +21,7 @@ class FindingRead(BaseModel):
     category: str
     severity: str
     confidence: str
+    status: str = FindingStatus.OPEN.value
     title: str
     description: str
     file: str
@@ -43,6 +45,7 @@ class FindingRead(BaseModel):
             category=finding.category,
             severity=finding.severity,
             confidence=finding.confidence,
+            status=finding.status or FindingStatus.OPEN.value,
             title=finding.title,
             description=finding.description,
             file=finding.file,
@@ -57,6 +60,12 @@ class FindingRead(BaseModel):
             risk_level=finding.risk_level,
             created_at=finding.created_at,
         )
+
+
+class FindingStatusUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    status: FindingStatus
 
 
 class FindingsPage(BaseModel):

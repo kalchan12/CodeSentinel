@@ -20,3 +20,10 @@ class ScanStatus(StrEnum):
 class SourceKind(StrEnum):
     LOCAL = "local"
     GITHUB = "github"
+
+
+class FindingStatus(StrEnum):
+    OPEN = "open"
+    ACKNOWLEDGED = "acknowledged"
+    FALSE_POSITIVE = "false_positive"
+    RESOLVED = "resolved"

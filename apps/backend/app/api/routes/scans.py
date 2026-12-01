@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import logging
+from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
-from app.schemas.finding import FindingsPage
+from app.schemas.finding import FindingRead, FindingsPage, FindingStatusUpdate
 from app.schemas.risk import RiskAssessmentRead
 from app.schemas.scan import ScanCreate, ScanRead
 from app.services import project_service, scan_service
@@ -62,12 +63,15 @@ def get_findings(
     scan_id: int,
     severity: str | None = Query(default=None),
     category: str | None = Query(default=None),
+    status_filter: str | None = Query(default=None, alias="status"),
     limit: int = Query(default=500, le=1000),
     db: Session = Depends(get_db),
 ) -> FindingsPage:
     if scan_service.get_scan(db, scan_id) is None:
         raise HTTPException(status_code=404, detail="scan not found")
-    items, total = scan_service.list_findings(db, scan_id, severity, category, limit)
+    items, total = scan_service.list_findings(
+        db, scan_id, severity, category, limit, status=status_filter
+    )
     return FindingsPage(total=total, items=items)
 
 
@@ -77,6 +81,7 @@ def list_all_findings(
     project_id: int | None = Query(default=None),
     severity: str | None = Query(default=None),
     category: str | None = Query(default=None),
+    status_filter: str | None = Query(default=None, alias="status"),
     search: str | None = Query(default=None),
     limit: int = Query(default=500, le=1000),
     db: Session = Depends(get_db),
@@ -89,8 +94,21 @@ def list_all_findings(
         category=category,
         search=search,
         limit=limit,
+        status=status_filter,
     )
     return FindingsPage(total=total, items=items)
+
+
+@router.patch("/findings/{finding_id}", response_model=FindingRead)
+def update_finding_status(
+    finding_id: UUID,
+    payload: FindingStatusUpdate,
+    db: Session = Depends(get_db),
+) -> FindingRead:
+    updated = scan_service.update_finding_status(db, finding_id, payload.status)
+    if updated is None:
+        raise HTTPException(status_code=404, detail="finding not found")
+    return updated
 
 
 @router.get("/scans/{scan_id}/assessment", response_model=RiskAssessmentRead | None)
