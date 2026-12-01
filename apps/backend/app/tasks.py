@@ -1,4 +1,4 @@
-"""Scan pipeline tasks executed by the Celery worker.
+"""Scan pipeline tasks executed via FastAPI BackgroundTasks.
 
 One task per scan: resolve the source, run the analysis orchestrator
 (registered analyzers -> normalization -> correlation -> risk), then
@@ -8,19 +8,17 @@ persist everything through ``scan_service``.
 from __future__ import annotations
 
 import logging
+import uuid
 
-
+import engine.analyzers  # noqa: F401 - imports register analyzers in AnalyzerRegistry
 from app.db.session import SessionLocal
 from app.services import scan_service
-import engine.analyzers  # noqa: F401 - imports register analyzers in AnalyzerRegistry
 from engine.core.errors import AnalysisError
 from engine.core.registry import build_orchestrator
 from engine.models.source import ProjectSource, SourceType
 
 logger = logging.getLogger(__name__)
 
-
-import uuid
 
 def run_scan(scan_id: int) -> dict:
     """Run one full analysis pipeline for ``scan_id``."""

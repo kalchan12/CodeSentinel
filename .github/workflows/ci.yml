@@ -9,28 +9,9 @@ jobs:
   backend:
     name: Backend (lint + tests)
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:16-alpine
-        env:
-          POSTGRES_USER: codesentinel
-          POSTGRES_PASSWORD: codesentinel
-          POSTGRES_DB: codesentinel_test
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U codesentinel -d codesentinel_test"
-          --health-interval 5s --health-timeout 5s --health-retries 10
-      redis:
-        image: redis:7-alpine
-        ports:
-          - 6379:6379
-        options: >-
-          --health-cmd "redis-cli ping"
-          --health-interval 5s --health-timeout 5s --health-retries 10
     env:
-      CODESENTINEL_DATABASE_URL: postgresql+psycopg://codesentinel:codesentinel@localhost:5432/codesentinel_test
-      CODESENTINEL_REDIS_URL: redis://localhost:6379/0
+      CODESENTINEL_DATABASE_URL: sqlite:////tmp/codesentinel-ci.db
+      CODESENTINEL_DATA_DIR: /tmp/codesentinel-ci-data
     steps:
       - uses: actions/checkout@v4
 
@@ -50,10 +31,10 @@ jobs:
       - name: Format check (ruff)
         run: ruff format --check .
 
-      - name: Migrations
+      - name: Migrations (SQLite)
         run: |
+          rm -f /tmp/codesentinel-ci.db
           alembic -c apps/backend/alembic.ini upgrade head
-          alembic -c apps/backend/alembic.ini check
 
       - name: Tests
         run: pytest

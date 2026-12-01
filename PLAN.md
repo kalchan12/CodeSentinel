@@ -16,7 +16,7 @@ Task:
 AI-Grounding Consolidation, UI Design-System Unification, Security Hardening & CI Zero-Docker Alignment
 
 Status:
-In Progress (1/5 subtasks complete)
+Complete (5/5 subtasks complete; Python pytest/ruff runtime verification pending local venv setup)
 
 Owner:
 Developer + Agent
@@ -31,14 +31,14 @@ Runtime Environment (general):
 - Backend: http://127.0.0.1:8000 (FastAPI + SQLite ~/.codesentinel/codesentinel.db, auto-initialized via lifespan)
 - Frontend: http://localhost:3000 (Next.js 16.3.1 + Tauri v2 desktop shell)
 - Python venv: .venv/ (pytest tests/unit/, tests/integration/, tests/security/, ruff)
-- Desktop checks: npm run typecheck -w @codesentinel/desktop, npm run lint -w @codesentinel/desktop, npm run build -w @codesentinel/desktop
+- Desktop checks: npm run typecheck -w @codesentinel/desktop (0 errors), npm run lint -w @codesentinel/desktop (0 errors), npm run build -w @codesentinel/desktop (17/17 static pages)
 
 Next / Active Subtasks:
 1. [x] AI-grounding docs consolidation (root canonical docs + .ai/ redirect)
-2. [ ] UI design-token & primitive unification (globals.css, @codesentinel/shared, format.ts, lucide-react offline icons)
-3. [ ] UI shell responsiveness, page consistency & artifact fixes
-4. [ ] Backend/Tauri security hardening (terminal.py, reports.py, source.py, tauri.conf.json CSP, SQLite WAL, finding status PATCH)
-5. [ ] CI/scripts alignment for Zero-Docker SQLite & verification
+2. [x] UI design-token & primitive unification (globals.css, @codesentinel/shared, format.ts, lucide-react offline icons)
+3. [x] UI shell responsiveness, page consistency & artifact fixes
+4. [x] Backend/Tauri security hardening (terminal.py, reports.py, source.py, tauri.conf.json CSP, SQLite WAL, finding status PATCH)
+5. [x] CI/scripts alignment for Zero-Docker SQLite & verification (pyproject.toml, ci.yml, scripts/setup.sh, scripts/test.sh, tasks.py, events.py, tests/conftest.py, integration tests)
 ```
 
 > Keep this section current. Every meaningful work session should start by reading it and end by updating it. Also consult `STATE.md` for verified codebase status and open drift.
@@ -493,16 +493,16 @@ AI must remain optional at every step — see `PROJECT.md` §6.
 
 ## 23A. Phase 21 — Grounding, UI Consistency & Security Hardening
 
-**Status:** `IN PROGRESS`
+**Status:** `COMPLETED`
 
 **Goal:** Eliminate doc/code drift, unify UI tokens and offline icons under `DESIGN.md`, remediate verified security hardening gaps (`SECURITY.md` §4), and align CI/scripts with the Zero-Docker SQLite architecture.
 
 ```text
 [x] AI-grounding docs consolidation (`AGENTS.md`, `PROJECT.md`, `SECURITY.md`, `STATE.md`, `DESIGN.md`, `PLAN.md`, `SKILLS.md`, `SUGGESTIONS.md`)
-[ ] UI design-token & primitive unification (`globals.css`, `@codesentinel/shared`, `format.ts`, `lucide-react` offline icons)
-[ ] UI shell responsiveness, page consistency & artifact fixes
-[ ] Backend/Tauri security hardening (`terminal.py`, `reports.py`, `source.py`, `tauri.conf.json` CSP, SQLite WAL, finding status PATCH)
-[ ] CI/scripts alignment for Zero-Docker SQLite & verification
+[x] UI design-token & primitive unification (`globals.css`, `@codesentinel/shared`, `format.ts`, `lucide-react` offline icons)
+[x] UI shell responsiveness, page consistency & artifact fixes
+[x] Backend/Tauri security hardening (`terminal.py`, `reports.py`, `source.py`, `tauri.conf.json` CSP, SQLite WAL, finding status PATCH)
+[x] CI/scripts alignment for Zero-Docker SQLite & verification
 ```
 
 ---

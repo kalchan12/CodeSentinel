@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One-time development setup: Python environment + npm workspaces.
+# One-time Zero-Docker development setup: Python virtualenv + npm workspaces.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -12,7 +12,8 @@ fi
 npm install
 
 echo
-echo "Setup complete."
+echo "Setup complete (Zero-Docker SQLite + FastAPI BackgroundTasks)."
 echo "  Next:   (optional) create .env to override defaults — see docs/environment.md"
-echo "  Then:   docker compose up -d --build   (or run ./scripts/dev.sh)"
-echo "After that, open http://localhost:3000 and http://localhost:8000/api/health"
+echo "  Dev:    ./scripts/dev.sh      (starts FastAPI backend on :8000 + Tauri/Next.js desktop)"
+echo "  Tests:  .venv/bin/pytest      (or ./scripts/test.sh)"
+echo "After starting dev, open http://localhost:3000 and http://localhost:8000/api/health"

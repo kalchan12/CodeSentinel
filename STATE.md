@@ -63,27 +63,26 @@
 
 ### Stubbed, Client-Only, or Incomplete
 
-- `/dependency-graph` (`apps/desktop/src/app/dependency-graph/page.tsx`): **Stubbed placeholder** ("The graph visualization engine is currently stubbed").
-- `/metrics` (`apps/desktop/src/app/metrics/page.tsx`): **Stubbed placeholder** ("Metrics Engine Initializing").
-- `/settings` (`apps/desktop/src/app/settings/page.tsx`): **Client-state only** — `handleSave()` fires a toast without persisting preferences to the backend or `.env`.
+- `/dependency-graph` (`apps/desktop/src/app/dependency-graph/page.tsx`): **Preview/planned placeholder** linking to `/dependencies`.
+- `/metrics` (`apps/desktop/src/app/metrics/page.tsx`): **Preview/planned placeholder** linking to `/overview`.
+- `/settings` (`apps/desktop/src/app/settings/page.tsx`): Persists client preferences (`codesentinel.settings.v1` in `localStorage`) and displays live `GET /api/ai/status` health for `agy`/`opencode`; no backend `/api/settings` endpoint exists yet.
 - **Tauri Rust Bridge (`apps/desktop/src-tauri/src/lib.rs`):** `tauri_plugin_dialog` is initialized and `healthy` returns `"ok"`, while `analyze_project` is a **stub** returning zero findings (`TODO` comment).
 
 ---
 
-## 4. Open Drift & Hardening Backlog (Tracked in `PLAN.md` Phase 21)
+## 4. Phase 21 Alignment & Remaining Open Items
 
-### UI / Design System Drift
-- `apps/desktop/src/app/layout.tsx` still loads Google Fonts `Material Symbols Outlined` from an external CDN, and pages use `<span className="material-symbols-outlined">` instead of offline `lucide-react` icons.
-- `apps/desktop/src/app/globals.css`, `packages/shared/typescript/src/index.ts`, and `apps/desktop/src/lib/format.ts` still contain legacy MD3/Tailwind colors that diverge from `DESIGN.md`.
-- `apps/desktop/src/components/app-shell.tsx` hides navigation on `<md` viewports (`hidden md:flex`) without a mobile drawer and retains unwired topbar icon buttons (`keyboard_command_key`, `notifications`, `account_circle`).
+### UI / Design System (Aligned)
+- **Resolved:** `apps/desktop/src/app/layout.tsx`, `globals.css`, `packages/shared/typescript/src/index.ts`, `apps/desktop/src/lib/format.ts`, `@/components/ui/*`, `AppShell`, and all routes now use `DESIGN.md` semantic tokens, offline `lucide-react` icons (zero Google Fonts icon CDN), `font-sans`/`font-mono`, responsive mobile navigation, and `PATCH /api/findings/{finding_id}` triage persistence.
+- Verified with `tsc --noEmit` (0 errors), `eslint` (0 errors, 0 warnings), and `next build` (17/17 static pages).
 
-### Security Drift
-- See `SECURITY.md` §4 (`SEC-01` through `SEC-07`): `terminal.py` command/cwd/WS auth hardening, `reports.py` HTML escaping & filename sanitization, `source.py` SSRF & git flag hardening, `tauri.conf.json` `"csp": null`, SQLite `WAL` mode, and finding status `PATCH`.
+### Security Hardening Status
+- **Resolved (`SEC-01`–`SEC-05`, `SEC-07`):** See `SECURITY.md` §4 for details on `terminal.py`, `reports.py`, `source.py`, `tauri.conf.json` CSP, SQLite WAL mode, and `PATCH /api/findings/{finding_id}` + `alembic/versions/0002_add_finding_status.py`.
+- **Remaining (`SEC-06`):** Per-session local API/WebSocket auth token is deferred (`SUG-009`).
 
-### CI, Packaging & Scripts Drift
-- `.github/workflows/ci.yml` still provisions `postgres:16-alpine` and `redis:7-alpine` services and sets `CODESENTINEL_DATABASE_URL` / `CODESENTINEL_REDIS_URL` to Postgres/Redis rather than SQLite.
-- `pyproject.toml` still lists `psycopg`, `celery`, and `redis` in core `[project].dependencies` and references Postgres/Redis in `[tool.pytest.ini_options].markers`.
-- `scripts/setup.sh` and `scripts/test.sh` still contain stale references to `docker compose up`, PostgreSQL, and Redis.
+### CI, Packaging & Scripts Alignment
+- **Aligned (Zero-Docker SQLite):** `.github/workflows/ci.yml`, `pyproject.toml`, `scripts/setup.sh`, `scripts/test.sh`, `apps/backend/app/tasks.py`, `apps/backend/app/events.py`, `tests/conftest.py`, and `tests/integration/*.py` are aligned to local SQLite + FastAPI `BackgroundTasks` (removed `psycopg`, `celery`, `redis`, and Postgres/Redis CI services).
+- Added `apps/backend/alembic/versions/0002_add_finding_status.py` and updated `apps/backend/alembic.ini` (`%(here)s`) so `alembic -c apps/backend/alembic.ini upgrade head` runs against SQLite from repository root.
 
 ---
 

@@ -1,15 +1,16 @@
 from __future__ import annotations
 
-import pytest
-from httpx import AsyncClient
+from uuid import uuid4
 
-from tests.conftest import requires_infrastructure
 from app.models.enums import SourceKind
-from app.models.project import Project
-from app.models.scan import Scan
 from app.models.finding import Finding
+from app.models.project import Project
 from app.models.risk_assessment import RiskAssessment
+from app.models.scan import Scan
+from httpx import AsyncClient
 from sqlalchemy.orm import Session
+from tests.conftest import requires_infrastructure
+
 
 @requires_infrastructure
 async def test_reports_api_summary_and_export(client: AsyncClient, db_session: Session) -> None:
@@ -22,9 +23,34 @@ async def test_reports_api_summary_and_export(client: AsyncClient, db_session: S
     db_session.add(scan)
     db_session.commit()
 
-    finding1 = Finding(scan_id=scan.id, title="Vuln 1", severity="critical", rule_id="1", file="a.py", category="vulnerability", confidence="high", analyzer="test")
-    finding2 = Finding(scan_id=scan.id, title="Vuln 2", severity="low", rule_id="2", file="b.py", category="vulnerability", confidence="high", analyzer="test")
-    assessment = RiskAssessment(scan_id=scan.id, overall_score=85, breakdown={})
+    finding1 = Finding(
+        id=uuid4(),
+        scan_id=scan.id,
+        title="Vuln 1",
+        severity="critical",
+        rule_id="1",
+        file="a.py",
+        category="vulnerability",
+        confidence="high",
+        analyzer="test",
+    )
+    finding2 = Finding(
+        id=uuid4(),
+        scan_id=scan.id,
+        title="Vuln 2",
+        severity="low",
+        rule_id="2",
+        file="b.py",
+        category="vulnerability",
+        confidence="high",
+        analyzer="test",
+    )
+    assessment = RiskAssessment(
+        scan_id=scan.id,
+        overall_score=85,
+        overall_level="high",
+        breakdown={},
+    )
     db_session.add_all([finding1, finding2, assessment])
     db_session.commit()
 

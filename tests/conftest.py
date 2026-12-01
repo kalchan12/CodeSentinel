@@ -1,63 +1,38 @@
 """Pytest configuration.
 
-Integration tests run against a PostgreSQL/Redis pair; the engine unit
-tests do not require any infrastructure. ``CODESENTINEL_*`` variables for
-the test environment are forced here (before any app import) so a
-developer's dev database is never touched.
+Integration tests run locally against a temporary SQLite database (Zero-Docker);
+unit and security tests do not require any database setup. ``CODESENTINEL_*``
+variables for the test environment are forced here (before any app import) so a
+developer's local ``~/.codesentinel`` database is never touched.
 """
 
 from __future__ import annotations
 
 import os
+from pathlib import Path
 
 import pytest
 
+_TEST_DATA_DIR = Path("/tmp/codesentinel-test-data")
+_TEST_DATA_DIR.mkdir(parents=True, exist_ok=True)
+
+os.environ["CODESENTINEL_DATA_DIR"] = str(_TEST_DATA_DIR)
 os.environ["CODESENTINEL_DATABASE_URL"] = os.environ.get(
     "CODESENTINEL_TEST_DATABASE_URL",
-    "postgresql+psycopg://codesentinel:codesentinel@localhost:5432/codesentinel_test",
+    f"sqlite:///{_TEST_DATA_DIR / 'test.db'}",
 )
-os.environ["CODESENTINEL_REDIS_URL"] = os.environ.get(
-    "CODESENTINEL_TEST_REDIS_URL",
-    "redis://localhost:6379/1",
+os.environ["CODESENTINEL_ENABLED_ANALYZERS"] = os.environ.get(
+    "CODESENTINEL_TEST_ENABLED_ANALYZERS",
+    "mock",
 )
-os.environ["CODESENTINEL_DATA_DIR"] = "/tmp/codesentinel-test-data"
 
-
-def _postgres_available() -> bool:
-    try:
-        import psycopg
-
-        url = os.environ["CODESENTINEL_DATABASE_URL"].replace(
-            "postgresql+psycopg://", "postgresql://"
-        )
-        with psycopg.connect(url, connect_timeout=2):
-            return True
-    except Exception:  # noqa: BLE001
-        return False
-
-
-def _redis_available() -> bool:
-    try:
-        import redis
-
-        return bool(redis.from_url(os.environ["CODESENTINEL_REDIS_URL"], socket_timeout=2).ping())
-    except Exception:  # noqa: BLE001
-        return False
-
-
-POSTGRES_AVAILABLE = _postgres_available()
-REDIS_AVAILABLE = _redis_available()
-INFRA_AVAILABLE = POSTGRES_AVAILABLE and REDIS_AVAILABLE
-
-requires_infrastructure = pytest.mark.skipif(
-    not INFRA_AVAILABLE,
-    reason="requires PostgreSQL and Redis (docker compose up; see README)",
-)
+#: Marker decorator for API integration tests (Zero-Docker SQLite; never skipped).
+requires_infrastructure = pytest.mark.integration
 
 
 @pytest.fixture(scope="session")
 def db_engine():
-    """Engine with all tables created (containers provide the database)."""
+    """SQLite engine with all tables created for the test session."""
     from app.db.base import Base
     from app.db.session import engine
 
@@ -68,7 +43,7 @@ def db_engine():
 
 @pytest.fixture
 def clean_db(db_engine):
-    """Truncate all tables before each test."""
+    """Delete all rows in FK-safe order before each test."""
     from app.db.base import Base
 
     with db_engine.begin() as conn:
@@ -77,7 +52,16 @@ def clean_db(db_engine):
 
 
 @pytest.fixture
-async def client():
+def db_session(clean_db):
+    """Provide a clean SQLAlchemy session for integration tests."""
+    from app.db.session import SessionLocal
+
+    with SessionLocal() as session:
+        yield session
+
+
+@pytest.fixture
+async def client(db_engine):
     """In-process ASGI test client for the FastAPI app."""
     from app.main import create_app
     from httpx import ASGITransport, AsyncClient

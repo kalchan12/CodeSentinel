@@ -1,11 +1,13 @@
-"""The vertical slice: project -> scan job -> worker -> findings -> risk."""
+"""The vertical slice: project -> scan job -> background task -> findings -> risk."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 from httpx import AsyncClient
 
+from engine.core.errors import AnalysisError
 from tests.conftest import requires_infrastructure
 
 
@@ -14,7 +16,12 @@ async def test_full_scan_flow(
     client: AsyncClient,
     sample_project_dir: Path,
     clean_db,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    # Prevent ASGI BackgroundTasks from executing inline during POST /scans so
+    # we can verify the initial pending state and run the task explicitly once.
+    monkeypatch.setattr("fastapi.BackgroundTasks.add_task", lambda *a, **kw: None)
+
     project = (
         await client.post(
             "/api/projects",
@@ -28,10 +35,10 @@ async def test_full_scan_flow(
     assert scan["status"] == "pending"
     scan_id = scan["id"]
 
-    # Run the worker's task synchronously (no broker needed in tests).
+    # Run the background task synchronously in tests.
     from app.tasks import run_scan
 
-    run_scan.run(scan_id)
+    run_scan(scan_id)
 
     status = (await client.get(f"/api/scans/{scan_id}")).json()
     assert status["status"] == "completed", status
@@ -69,7 +76,10 @@ async def test_scan_failure_is_reported(
     client: AsyncClient,
     tmp_path: Path,
     clean_db,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    monkeypatch.setattr("fastapi.BackgroundTasks.add_task", lambda *a, **kw: None)
+
     project_dir = tmp_path / "vanishing"
     project_dir.mkdir()
     project = (
@@ -85,7 +95,8 @@ async def test_scan_failure_is_reported(
 
     from app.tasks import run_scan
 
-    run_scan.run(scan["id"])  # synchronous execution; failure is expected
+    with pytest.raises(AnalysisError):
+        run_scan(scan["id"])  # synchronous execution; failure is persisted and re-raised
 
     status = (await client.get(f"/api/scans/{scan['id']}")).json()
     assert status["status"] == "failed"
@@ -94,8 +105,13 @@ async def test_scan_failure_is_reported(
 
 @requires_infrastructure
 async def test_assessment_missing_while_running(
-    client: AsyncClient, sample_project_dir: Path, clean_db
+    client: AsyncClient,
+    sample_project_dir: Path,
+    clean_db,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    monkeypatch.setattr("fastapi.BackgroundTasks.add_task", lambda *a, **kw: None)
+
     project = (
         await client.post(
             "/api/projects",

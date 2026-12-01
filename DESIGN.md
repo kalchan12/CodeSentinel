@@ -2,7 +2,7 @@
 
 > **Authority:** Single authoritative UI/UX design specification for CodeSentinel (reconciling `PROJECT.md` §19). Every frontend change in `apps/desktop/` and `packages/shared/` must conform to this specification.
 >
-> **Status:** Accepted (Target Spec) — alignment of legacy `globals.css`, `@codesentinel/shared`, `format.ts`, and `material-symbols-outlined` usages to this spec is tracked in `PLAN.md` Phase 21.
+> **Status:** Accepted & Implemented — `globals.css`, `@codesentinel/shared`, `format.ts`, `@/components/ui/*`, `AppShell`, and all desktop routes are aligned to this specification (`PLAN.md` Phase 21).
 
 ---
 
@@ -111,10 +111,10 @@ Before creating any new component, check `apps/desktop/src/components/ui/` and `
 
 ---
 
-## 7. Remaining Page-Level Drift (Tracked in `PLAN.md` Phase 21)
+## 7. Design System Alignment Status (`PLAN.md` Phase 21)
 
-Token definitions in `globals.css`, `@codesentinel/shared`, `format.ts`, and `@/components/ui/*` primitives now match this spec. The remaining page/shell drift items are scheduled for the next Phase 21 subtasks:
+All Phase 21 UI alignment items have been implemented and verified (`tsc --noEmit`, `eslint`, and `next build`):
 
-1. `apps/desktop/src/app/layout.tsx` temporarily retains Google Fonts `Material Symbols Outlined` from `fonts.googleapis.com` until Phase 2b migrates pages/components from `<span className="material-symbols-outlined">` to offline `lucide-react` icons.
-2. `apps/desktop/src/components/app-shell.tsx` hides the sidebar and topbar at `<md` (`hidden md:flex`) without a mobile navigation fallback, and includes dead/unwired header buttons (`keyboard_command_key`, `notifications`, `account_circle`).
-3. Several pages duplicate inline `<button>`/`<table>`/`<select>` markup, local severity style maps, and `font-[Inter]` / `font-[JetBrains_Mono]` instead of `@/components/ui/*` (`SeverityBadge`, `Button`, `Table`, `Select`), `@/lib/format`, and `font-sans` / `font-mono`.
+1. Removed the external Google Fonts `Material Symbols Outlined` `<link>` from `apps/desktop/src/app/layout.tsx` and migrated all pages and components to bundled offline `lucide-react` icons.
+2. Unified `apps/desktop/src/app/globals.css`, `packages/shared/typescript/src/index.ts`, and `apps/desktop/src/lib/format.ts` to the `#080A0F` / `#0D1117` / `#11161F` / `#161C26` / `#252D3A` / `#8B5CF6` / `#22D3EE` / `#F43F5E` / `#F97316` / `#EAB308` / `#38BDF8` / `#22C55E` palette, fixed dialog transform keyframes, and added `prefers-reduced-motion` support.
+3. Added a responsive `<md` mobile drawer, wired search, and live `api.getAIStatus()` indicator to `apps/desktop/src/components/app-shell.tsx`, and standardized all pages on `@/components/ui/*` (`SeverityBadge`, `Button`, `Table`, `Select`, `Input`, `Dialog`) and `font-sans` / `font-mono`.
