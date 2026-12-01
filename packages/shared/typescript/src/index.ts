@@ -22,11 +22,11 @@ export type ScanStatus = "pending" | "running" | "completed" | "failed" | "cance
 export const SEVERITY_ORDER: Severity[] = ["info", "low", "medium", "high", "critical"];
 
 export const SEVERITY_STYLES: Record<Severity, string> = {
-  info: "bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200",
-  low: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200",
-  medium: "bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200",
-  high: "bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200",
-  critical: "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200",
+  info: "bg-muted text-muted-foreground border border-border",
+  low: "bg-low/15 text-low border border-low/30",
+  medium: "bg-medium/15 text-medium border border-medium/30",
+  high: "bg-high/15 text-high border border-high/30",
+  critical: "bg-critical/15 text-critical border border-critical/30",
 };
 
 export const CATEGORY_LABELS: Record<FindingCategory, string> = {
@@ -134,11 +134,11 @@ export interface RiskAssessment {
   created_at: string;
 }
 
-/** Overall severity buckets for the dashboard distribution chart. */
+/** Overall severity buckets for the dashboard distribution chart (aligned with DESIGN.md). */
 export const SEVERITY_COLORS: Record<Severity, string> = {
-  info: "#94a3b8",
-  low: "#10b981",
-  medium: "#f59e0b",
-  high: "#f97316",
-  critical: "#ef4444",
+  info: "#94A3B8",
+  low: "#38BDF8",
+  medium: "#EAB308",
+  high: "#F97316",
+  critical: "#F43F5E",
 };

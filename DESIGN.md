@@ -86,11 +86,11 @@ Fonts are loaded locally via `next/font/google` in `apps/desktop/src/app/layout.
 
 Before creating any new component, check `apps/desktop/src/components/ui/` and `apps/desktop/src/components/`:
 
-- **Primitives (`@/components/ui/*`):** `badge.tsx`, `button.tsx`, `card.tsx`, `dialog.tsx`, `input.tsx`, `label.tsx`, `progress.tsx`, `select.tsx`, `separator.tsx`, `skeleton.tsx`, `table.tsx` (built on `@radix-ui/*` + `class-variance-authority` + `clsx` + `tailwind-merge`).
+- **Primitives (`@/components/ui/*`):** `badge.tsx`, `button.tsx`, `card.tsx`, `dialog.tsx`, `input.tsx`, `label.tsx`, `progress.tsx`, `select.tsx`, `separator.tsx`, `severity-badge.tsx`, `skeleton.tsx`, `table.tsx` (built on `@radix-ui/*` + `class-variance-authority` + `clsx` + `tailwind-merge`).
 - **Feature Components:** `app-shell.tsx`, `new-project-dialog.tsx`, `new-scan-dialog.tsx`, `project-detail.tsx`, `theme-toggle.tsx`, `scan/live-vulnerability-ide.tsx`, `scan/differential-comparison-view.tsx`, `terminal/embedded-terminal.tsx`, `terminal/terminal-drawer.tsx`.
 - **Shared Contract & Formatters:**
   - `packages/shared/typescript/src/index.ts` (`@codesentinel/shared`): canonical `Severity`, `Confidence`, `FindingCategory`, `ScanStatus`, `SEVERITY_ORDER`, `SEVERITY_STYLES`, `SEVERITY_COLORS`, `CATEGORY_LABELS`.
-  - `apps/desktop/src/lib/format.ts`: `SCAN_STATUS_LABELS`, `SCAN_STATUS_STYLES`, `SEVERITY_LABELS`, `SEVERITY_DOT_CLASSES`, `SEVERITY_TEXT_CLASSES`, `SEVERITY_BAR_CLASSES`, `formatLine`, `formatRiskScore`, `formatDate`.
+  - `apps/desktop/src/lib/format.ts`: `SCAN_STATUS_LABELS`, `SCAN_STATUS_STYLES`, `SEVERITY_LABELS`, `SEVERITY_DOT_CLASSES`, `SEVERITY_TEXT_CLASSES`, `SEVERITY_BAR_CLASSES`, `SEVERITY_BADGE_CLASSES`, `SEVERITY_BORDER_CLASSES`, `formatLine`, `formatRiskScore`, `formatDate`.
 
 **Rule:** Never duplicate severity badge styles, date formatters, or table/card/dialog markup across route pages — import from `@/components/ui/*`, `@/lib/format`, and `@codesentinel/shared`.
 
@@ -111,12 +111,10 @@ Before creating any new component, check `apps/desktop/src/components/ui/` and `
 
 ---
 
-## 7. Known Design Drift (Tracked in `PLAN.md` Phase 21)
+## 7. Remaining Page-Level Drift (Tracked in `PLAN.md` Phase 21)
 
-As documented in `STATE.md`, the current implementation has legacy drift against this spec that Phase 21 resolves:
+Token definitions in `globals.css`, `@codesentinel/shared`, `format.ts`, and `@/components/ui/*` primitives now match this spec. The remaining page/shell drift items are scheduled for the next Phase 21 subtasks:
 
-1. `apps/desktop/src/app/layout.tsx` still loads Google Fonts `Material Symbols Outlined` from `fonts.googleapis.com`, and pages/components still render `<span className="material-symbols-outlined">` instead of `lucide-react`.
-2. `apps/desktop/src/app/globals.css` still defines older MD3 surface/accent hexes (`#050710`, `#080C14`, `#5de6ff`, `#ffb4ab`) instead of `#080A0F`, `#0D1117`, `#11161F`, `#161C26`, `#252D3A`, `#22D3EE`, and the full severity palette.
-3. `packages/shared/typescript/src/index.ts` (`SEVERITY_STYLES`, `SEVERITY_COLORS`) and `apps/desktop/src/lib/format.ts` (`SEVERITY_DOT_CLASSES`, `SEVERITY_TEXT_CLASSES`, `SEVERITY_BAR_CLASSES`) use mismatched Tailwind/hex colors (e.g., mapping `medium` to `secondary` cyan and `low` to `outline` slate instead of `#EAB308` / `#38BDF8`).
-4. `apps/desktop/src/components/app-shell.tsx` hides the sidebar and topbar at `<md` (`hidden md:flex`) without a mobile navigation fallback, and includes dead/unwired header buttons (`keyboard_command_key`, `notifications`, `account_circle`).
-5. Several pages duplicate inline `<button>`/`<table>`/`<select>` markup and use `font-[Inter]` / `font-[JetBrains_Mono]` instead of `@/components/ui/*` and `font-sans` / `font-mono`.
+1. `apps/desktop/src/app/layout.tsx` temporarily retains Google Fonts `Material Symbols Outlined` from `fonts.googleapis.com` until Phase 2b migrates pages/components from `<span className="material-symbols-outlined">` to offline `lucide-react` icons.
+2. `apps/desktop/src/components/app-shell.tsx` hides the sidebar and topbar at `<md` (`hidden md:flex`) without a mobile navigation fallback, and includes dead/unwired header buttons (`keyboard_command_key`, `notifications`, `account_circle`).
+3. Several pages duplicate inline `<button>`/`<table>`/`<select>` markup, local severity style maps, and `font-[Inter]` / `font-[JetBrains_Mono]` instead of `@/components/ui/*` (`SeverityBadge`, `Button`, `Table`, `Select`), `@/lib/format`, and `font-sans` / `font-mono`.

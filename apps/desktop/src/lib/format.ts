@@ -10,11 +10,11 @@ export const SCAN_STATUS_LABELS: Record<ScanStatus, string> = {
 };
 
 export const SCAN_STATUS_STYLES: Record<ScanStatus, string> = {
-  pending: "bg-surface-container text-on-surface-variant border border-outline-variant",
-  running: "bg-secondary/10 text-secondary border border-secondary/30",
-  completed: "bg-primary/10 text-primary border border-primary/30",
-  failed: "bg-error/10 text-error border border-error/30",
-  canceled: "bg-surface-container text-on-surface-variant border border-outline-variant",
+  pending: "bg-surface-2 text-muted-foreground border border-border",
+  running: "bg-secondary/15 text-secondary border border-secondary/30",
+  completed: "bg-success/15 text-success border border-success/30",
+  failed: "bg-critical/15 text-critical border border-critical/30",
+  canceled: "bg-surface-2 text-muted-foreground border border-border",
 };
 
 export const SEVERITY_LABELS: Record<Severity, string> = {
@@ -25,29 +25,39 @@ export const SEVERITY_LABELS: Record<Severity, string> = {
   critical: "Critical",
 };
 
-/** Design-token severity colors for pips/bars (see cybernetic_developer_core). */
+/** Authoritative DESIGN.md severity classes for dots, text, bars, badges, and borders. */
 export const SEVERITY_DOT_CLASSES: Record<Severity, string> = {
-  critical: "bg-error",
-  high: "bg-tertiary",
-  medium: "bg-secondary",
-  low: "bg-outline",
-  info: "bg-outline-variant",
+  critical: "bg-critical",
+  high: "bg-high",
+  medium: "bg-medium",
+  low: "bg-low",
+  info: "bg-muted-foreground",
 };
 
 export const SEVERITY_TEXT_CLASSES: Record<Severity, string> = {
-  critical: "text-error",
-  high: "text-tertiary",
-  medium: "text-secondary",
-  low: "text-on-surface-variant",
-  info: "text-on-surface-variant",
+  critical: "text-critical",
+  high: "text-high",
+  medium: "text-medium",
+  low: "text-low",
+  info: "text-muted-foreground",
 };
 
 export const SEVERITY_BAR_CLASSES: Record<Severity, string> = {
-  critical: "bg-error",
-  high: "bg-tertiary",
-  medium: "bg-secondary",
-  low: "bg-outline",
-  info: "bg-outline-variant",
+  critical: "bg-critical",
+  high: "bg-high",
+  medium: "bg-medium",
+  low: "bg-low",
+  info: "bg-muted-foreground/60",
+};
+
+export const SEVERITY_BADGE_CLASSES: Record<Severity, string> = SEVERITY_STYLES;
+
+export const SEVERITY_BORDER_CLASSES: Record<Severity, string> = {
+  critical: "border-l-2 border-l-critical",
+  high: "border-l-2 border-l-high",
+  medium: "border-l-2 border-l-medium",
+  low: "border-l-2 border-l-low",
+  info: "border-l-2 border-l-border",
 };
 
 export function severityClass(severity: Severity): string {

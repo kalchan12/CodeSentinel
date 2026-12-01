@@ -1,81 +1,87 @@
 @import "tailwindcss";
 
 @theme inline {
-  /* ── Material Design 3 Tokens ── */
+  /* ── Authoritative DESIGN.md Color Tokens ── */
 
-  /* Primary Violet — per PROJECT.md §19 */
-  --color-primary: #8b5cf6;
-  --color-on-primary: #ffffff;
-  --color-primary-container: #7c3aed;
-  --color-on-primary-container: #ffffff;
-  --color-primary-fixed: #8b5cf6;
-  --color-primary-fixed-dim: #7c3aed;
-  --color-on-primary-fixed: #ffffff;
-  --color-on-primary-fixed-variant: #e9ddff;
-  --color-inverse-primary: #a78bfa;
-  --color-surface-tint: #8b5cf6;
+  /* Base Surfaces & Borders */
+  --color-background: #080A0F;
+  --color-surface: #0D1117;
+  --color-surface-2: #11161F;
+  --color-elevated: #161C26;
+  --color-border: #252D3A;
 
-  /* Secondary */
-  --color-secondary: #5de6ff;
-  --color-on-secondary: #00363e;
-  --color-secondary-container: #00cbe6;
-  --color-on-secondary-container: #00515d;
-  --color-secondary-fixed: #a2eeff;
-  --color-secondary-fixed-dim: #2fd9f4;
-  --color-on-secondary-fixed: #001f25;
-  --color-on-secondary-fixed-variant: #004e5a;
+  /* Compatibility Surface & Outline Aliases (MD3 / unmigrated pages) */
+  --color-surface-dim: #080A0F;
+  --color-surface-bright: #1C2330;
+  --color-surface-container-lowest: #06080D;
+  --color-surface-container-low: #0D1117;
+  --color-surface-container: #11161F;
+  --color-surface-container-high: #161C26;
+  --color-surface-container-highest: #1C2330;
+  --color-surface-variant: #161C26;
+  --color-outline-variant: #252D3A;
+  --color-outline: #3B4659;
+  --color-input: #252D3A;
 
-  /* Tertiary */
-  --color-tertiary: #ffb869;
-  --color-on-tertiary: #482900;
-  --color-tertiary-container: #ca801e;
-  --color-on-tertiary-container: #3f2300;
-  --color-tertiary-fixed: #ffdcbb;
-  --color-tertiary-fixed-dim: #ffb869;
-  --color-on-tertiary-fixed: #2c1700;
-  --color-on-tertiary-fixed-variant: #673d00;
+  /* Brand & Interactive Accents */
+  --color-primary: #8B5CF6;
+  --color-on-primary: #FFFFFF;
+  --color-primary-container: #7C3AED;
+  --color-on-primary-container: #FFFFFF;
+  --color-primary-fixed: #8B5CF6;
+  --color-primary-fixed-dim: #7C3AED;
+  --color-on-primary-fixed: #FFFFFF;
+  --color-on-primary-fixed-variant: #E9DDFF;
+  --color-inverse-primary: #A78BFA;
+  --color-surface-tint: #8B5CF6;
+  --color-ring: #8B5CF6;
 
-  /* Error */
-  --color-error: #ffb4ab;
-  --color-on-error: #690005;
-  --color-error-container: #93000a;
-  --color-on-error-container: #ffdad6;
+  --color-secondary: #22D3EE;
+  --color-on-secondary: #080A0F;
+  --color-secondary-container: #0891B2;
+  --color-on-secondary-container: #ECFEFF;
+  --color-secondary-fixed: #A5F3FC;
+  --color-secondary-fixed-dim: #22D3EE;
+  --color-on-secondary-fixed: #083344;
+  --color-on-secondary-fixed-variant: #155E75;
 
-  /* Surface / Background — deep cyberpunk blue-black */
-  --color-background: #050710;
-  --color-on-background: #e2e8f0;
-  --color-surface: #080C14;
-  --color-on-surface: #e2e8f0;
-  --color-surface-dim: #050710;
-  --color-surface-bright: #1C2538;
-  --color-surface-container-lowest: #030508;
-  --color-surface-container-low: #0B1018;
-  --color-surface-container: #0D1220;
-  --color-surface-container-high: #111828;
-  --color-surface-container-highest: #161E2E;
-  --color-surface-variant: #161E2E;
-  --color-on-surface-variant: #94a3b8;
+  /* Semantic & Severity Palette */
+  --color-critical: #F43F5E;
+  --color-high: #F97316;
+  --color-medium: #EAB308;
+  --color-low: #38BDF8;
+  --color-success: #22C55E;
+  --color-on-success: #052E16;
+  --color-warning: #EAB308;
+  --color-on-warning: #11161F;
+  --color-error: #F43F5E;
+  --color-on-error: #FFFFFF;
+  --color-error-container: #881337;
+  --color-on-error-container: #FFE4E6;
+  --color-destructive: #F43F5E;
+  --color-destructive-foreground: #FFFFFF;
+  --color-tertiary: #F97316;
+  --color-on-tertiary: #11161F;
+  --color-tertiary-container: #C2410C;
+  --color-on-tertiary-container: #FFEDD5;
 
-  /* Inverse */
-  --color-inverse-surface: #e2e8f0;
-  --color-inverse-on-surface: #0D1220;
-
-  /* Outline */
-  --color-outline: #475569;
-  --color-outline-variant: #1E293B;
-
-  /* Scopes (aliases for existing component references) */
-  --color-primary-foreground: #ffffff;
-  --color-secondary-foreground: #00363e;
-  --color-destructive: #ffb4ab;
-  --color-destructive-foreground: #690005;
-  --color-card: #0B1018;
-  --color-card-foreground: #e2e8f0;
-  --color-popover: #0B1018;
-  --color-popover-foreground: #e2e8f0;
-  --color-border: rgba(255, 255, 255, 0.06);
-  --color-input: rgba(255, 255, 255, 0.06);
-  --color-ring: #8b5cf6;
+  /* Foreground / Muted / Card / Popover Aliases (shadcn/ui primitives) */
+  --color-foreground: #F4F4F5;
+  --color-on-background: #F4F4F5;
+  --color-on-surface: #F4F4F5;
+  --color-on-surface-variant: #A1A1AA;
+  --color-muted: #161C26;
+  --color-muted-foreground: #94A3B8;
+  --color-card: #0D1117;
+  --color-card-foreground: #F4F4F5;
+  --color-popover: #11161F;
+  --color-popover-foreground: #F4F4F5;
+  --color-accent: #161C26;
+  --color-accent-foreground: #F4F4F5;
+  --color-primary-foreground: #FFFFFF;
+  --color-secondary-foreground: #080A0F;
+  --color-inverse-surface: #F4F4F5;
+  --color-inverse-on-surface: #0D1117;
 
   /* Border radius */
   --radius-sm: 0.125rem;
@@ -84,7 +90,7 @@
   --radius-xl: 0.75rem;
   --radius-full: 9999px;
 
-  /* Spacing — 4px base scale from the reference Tailwind configuration */
+  /* Spacing — retained for backwards compatibility with unmigrated Phase 2b pages */
   --spacing-base: 4px;
   --spacing-xs: 4px;
   --spacing-sm: 8px;
@@ -92,6 +98,8 @@
   --spacing-gutter: 16px;
   --spacing-lg: 24px;
   --spacing-xl: 40px;
+
+  /* Container widths */
   --container-container-max: 1440px;
   --container-xs: 20rem;
   --container-sm: 24rem;
@@ -104,6 +112,7 @@
   /* Font families */
   --font-sans: var(--font-inter);
   --font-mono: var(--font-jetbrains);
+  --font-code: var(--font-jetbrains);
   --font-headline-md: var(--font-inter);
   --font-title-sm: var(--font-inter);
   --font-body-base: var(--font-inter);
@@ -153,21 +162,17 @@
 
 body {
   background: var(--color-background);
-  color: var(--color-on-background);
-  font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  color: var(--color-foreground);
+  font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
-  background-image:
-    linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
-  background-size: 20px 20px;
 }
 
-/* ── Scanline Grid Background ── */
+/* ── Scanline Grid Background (single non-doubled layer) ── */
 
 .scanline-bg {
   background-image:
-    linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+    linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
   background-size: 20px 20px;
 }
 
@@ -179,14 +184,19 @@ body {
 }
 
 .scanner-beam {
-  background: linear-gradient(to bottom, transparent, rgba(93, 230, 255, 0.4) 90%, rgba(93, 230, 255, 0.8) 100%);
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    rgba(34, 211, 238, 0.35) 90%,
+    rgba(34, 211, 238, 0.75) 100%
+  );
   animation: scanline 2.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
 @keyframes cyber-pulse {
-  0% { box-shadow: 0 0 0 0 rgba(93, 230, 255, 0.4); }
-  70% { box-shadow: 0 0 0 10px rgba(93, 230, 255, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(93, 230, 255, 0); }
+  0% { box-shadow: 0 0 0 0 rgba(34, 211, 238, 0.4); }
+  70% { box-shadow: 0 0 0 10px rgba(34, 211, 238, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(34, 211, 238, 0); }
 }
 
 .pulse-active {
@@ -197,16 +207,16 @@ body {
   position: fixed;
   inset: 0;
   z-index: 999;
-  background-color: rgba(5, 7, 16, 0.85);
+  background-color: rgba(8, 10, 15, 0.85);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
 }
 
 .dialog-content {
   position: fixed;
-  top: 50% !important;
-  left: 50% !important;
-  transform: translate(-50%, -50%) !important;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
   z-index: 1000;
   max-height: 90vh;
   overflow-y: auto;
@@ -232,22 +242,22 @@ body {
 @keyframes contentShow {
   from {
     opacity: 0;
-    transform: translate(-50%, -48%) scale(0.96) !important;
+    transform: scale(0.96);
   }
   to {
     opacity: 1;
-    transform: translate(-50%, -50%) scale(1) !important;
+    transform: scale(1);
   }
 }
 
 @keyframes contentHide {
   from {
     opacity: 1;
-    transform: translate(-50%, -50%) scale(1) !important;
+    transform: scale(1);
   }
   to {
     opacity: 0;
-    transform: translate(-50%, -48%) scale(0.96) !important;
+    transform: scale(0.96);
   }
 }
 
@@ -269,13 +279,14 @@ body {
 
 /* ── Utility Classes ── */
 
-/* Explicit max-width container sizes (prevents collision with --spacing-sm/md/lg/xl) */
+/* Explicit max-width container sizes (prevents collision with --spacing-xs/sm/md/lg/xl) */
 .max-w-xs { max-width: 20rem !important; }
 .max-w-sm { max-width: 24rem !important; }
 .max-w-md { max-width: 28rem !important; }
 .max-w-lg { max-width: 32rem !important; }
 .max-w-xl { max-width: 36rem !important; }
 .max-w-2xl { max-width: 42rem !important; }
+.max-w-3xl { max-width: 48rem !important; }
 
 .tech-shadow {
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
@@ -299,7 +310,7 @@ body {
 }
 
 .border-subtle {
-  border-color: rgba(255, 255, 255, 0.08);
+  border-color: var(--color-border);
 }
 
 /* ── Sidebar States ── */
@@ -318,20 +329,20 @@ body {
 }
 
 .sidebar-inactive:hover {
-  color: var(--color-on-surface);
+  color: var(--color-foreground);
   background-color: rgba(255, 255, 255, 0.05);
 }
 
 /* ── Finding States ── */
 
 .finding-critical {
-  border-left: 2px solid var(--color-error);
+  border-left: 2px solid var(--color-critical);
 }
 
 /* ── Progress Glow ── */
 
 .progress-glow {
-  box-shadow: 0 0 10px rgba(93, 230, 255, 0.8);
+  box-shadow: 0 0 10px rgba(34, 211, 238, 0.75);
 }
 
 /* ── Gradient Border ── */
@@ -339,7 +350,7 @@ body {
 .gradient-border {
   border: 1px solid transparent;
   background:
-    linear-gradient(var(--color-surface-container-low), var(--color-surface-container-low)) padding-box,
+    linear-gradient(var(--color-surface), var(--color-surface)) padding-box,
     linear-gradient(to bottom right, var(--color-primary), var(--color-secondary)) border-box;
 }
 
@@ -365,12 +376,36 @@ body {
   to { background-position: 0 0; }
 }
 
+/* ── Reduced Motion ── */
+
+@media (prefers-reduced-motion: reduce) {
+  .scanner-beam,
+  .pulse-active,
+  .progress-bar-animated {
+    animation: none !important;
+  }
+
+  .dialog-overlay[data-state="open"],
+  .dialog-overlay[data-state="closed"],
+  .dialog-content[data-state="open"],
+  .dialog-content[data-state="closed"] {
+    animation: none !important;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 /* ── Custom Scrollbar ── */
 
 ::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: #1E293B; border-radius: 4px; }
-::-webkit-scrollbar-thumb:hover { background: #334155; }
+::-webkit-scrollbar-thumb { background: var(--color-border); border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: var(--color-outline); }
 
 /* ── Selection ── */
 
